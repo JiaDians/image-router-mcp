@@ -41,7 +41,10 @@ export const googleInputShape = {
   ...commonImageShape,
   model: nonEmptyString.default("gemini-3.1-flash-image").describe("Google image model ID. Defaults to Nano Banana 2."),
   aspect_ratio: nonEmptyString.optional().describe("Aspect ratio, for example 1:1, 16:9, 9:16, 4:3, or 3:2."),
-  image_size: z.enum(["0.5K", "1K", "2K", "4K"]).optional().describe("Google image size where supported."),
+  image_size: z
+    .enum(["512", "0.5K", "1K", "2K", "4K"])
+    .optional()
+    .describe('Google image size where supported. Use "512" for 512px; legacy "0.5K" is accepted and normalized to "512".'),
 } as const;
 
 export const xaiInputShape = {

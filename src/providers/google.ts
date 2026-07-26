@@ -1,13 +1,13 @@
-import { GoogleGenAI, Modality, type Part } from "@google/genai";
+import { GoogleGenAI } from "@google/genai";
 
-import { bytesFromBase64, loadInputImages } from "../files.js";
+import { base64FromUrl, bytesFromBase64, loadInputImages } from "../files.js";
 import { requireEnv } from "../errors.js";
 import type { GoogleParams } from "../schemas.js";
 import type { GeneratedImage, ProviderResult } from "../types.js";
 
 export type GoogleImageClient = {
-  models: {
-    generateContent: GoogleGenAI["models"]["generateContent"];
+  interactions: {
+    create: GoogleGenAI["interactions"]["create"];
   };
 };
 
@@ -27,58 +27,51 @@ export function setGoogleClientForTests(client: GoogleImageClient | undefined): 
 export async function generateGoogleImage(params: GoogleParams, client: GoogleImageClient = getGoogleClient()): Promise<ProviderResult> {
   const model = process.env.DEFAULT_GOOGLE_IMAGE_MODEL ?? params.model;
   const inputImages = await loadInputImages(params.input_images);
-  const parts: Part[] = [
-    { text: params.prompt },
+  const input = [
     ...inputImages.map((image) => ({
-      inlineData: {
-        data: image.data,
-        mimeType: image.mimeType,
-      },
+      type: "image" as const,
+      data: image.data,
+      mime_type: image.mimeType,
     })),
+    { type: "text" as const, text: params.prompt },
   ];
 
-  const response = await client.models.generateContent({
+  const response = await client.interactions.create({
     model,
-    contents: [{ role: "user", parts }],
-    config: {
-      responseModalities: [Modality.IMAGE, Modality.TEXT],
-      ...(params.aspect_ratio || params.image_size
-        ? {
-            imageConfig: {
-              ...(params.aspect_ratio ? { aspectRatio: params.aspect_ratio } : {}),
-              ...(params.image_size ? { imageSize: params.image_size } : {}),
-            },
-          }
-        : {}),
+    input,
+    response_format: {
+      type: "image",
+      delivery: "inline",
+      ...(params.aspect_ratio ? { aspect_ratio: params.aspect_ratio } : {}),
+      ...(params.image_size ? { image_size: params.image_size === "0.5K" ? "512" : params.image_size } : {}),
     },
   });
 
-  const responseParts = response.candidates?.[0]?.content?.parts ?? [];
-  const images: GeneratedImage[] = responseParts
-    .filter((part) => part.inlineData?.data)
-    .map((part) => {
-      const data = part.inlineData!.data!;
-      const mimeType = part.inlineData!.mimeType ?? "image/png";
-      return { data, mimeType, bytes: bytesFromBase64(data) };
-    });
-  const text = responseParts
-    .map((part) => part.text)
-    .filter((value): value is string => Boolean(value))
-    .join("\n");
+  const outputImage = response.output_image;
+  let image: GeneratedImage | undefined;
+  if (outputImage?.data) {
+    image = {
+      data: outputImage.data,
+      mimeType: outputImage.mime_type ?? "image/png",
+      bytes: bytesFromBase64(outputImage.data),
+    };
+  } else if (outputImage?.uri) {
+    image = { ...(await base64FromUrl(outputImage.uri)), url: outputImage.uri };
+  }
 
-  if (images.length === 0) {
-    throw new Error(text || response.promptFeedback?.blockReasonMessage || "Google response did not include generated image data.");
+  if (!image) {
+    throw new Error(response.output_text || `Google interaction ${response.status} did not include generated image data.`);
   }
 
   return {
     provider: "google",
     model,
-    images,
-    text: text || undefined,
+    images: [image],
+    text: response.output_text || undefined,
     metadata: {
-      modelVersion: response.modelVersion,
-      responseId: response.responseId,
-      usageMetadata: response.usageMetadata,
+      interactionId: response.id,
+      status: response.status,
+      usage: response.usage,
     },
   };
 }

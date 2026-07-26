@@ -17,11 +17,15 @@ describe("tool schemas", () => {
     expect(() => googleParamsSchema.parse({ prompt: "" })).toThrow();
   });
 
-  it("uses the stable Gemini 3.1 Flash Image model and supports its 0.5K size", () => {
-    const params = googleParamsSchema.parse({ prompt: "cat", image_size: "0.5K" });
+  it("uses the stable Gemini 3.1 Flash Image model and supports its 512px size", () => {
+    const params = googleParamsSchema.parse({ prompt: "cat", image_size: "512" });
 
     expect(params.model).toBe("gemini-3.1-flash-image");
-    expect(params.image_size).toBe("0.5K");
+    expect(params.image_size).toBe("512");
+  });
+
+  it("accepts the legacy Google 0.5K size alias", () => {
+    expect(googleParamsSchema.parse({ prompt: "cat", image_size: "0.5K" }).image_size).toBe("0.5K");
   });
 
   it("rejects more than three xAI input images", () => {

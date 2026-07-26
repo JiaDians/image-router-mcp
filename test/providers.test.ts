@@ -74,15 +74,16 @@ describe("providers", () => {
     }
   });
 
-  it("extracts Google inline image parts", async () => {
+  it("calls the Google Interactions API and extracts its inline image", async () => {
     const calls: unknown[] = [];
     const client = {
-      models: {
-        generateContent: async (body: unknown) => {
+      interactions: {
+        create: async (body: unknown) => {
           calls.push(body);
           return {
-            candidates: [{ content: { parts: [{ inlineData: { data: tinyPng, mimeType: "image/png" } }] } }],
-            modelVersion: "test-version",
+            id: "interaction-test",
+            status: "completed",
+            output_image: { type: "image", data: tinyPng, mime_type: "image/png" },
           };
         },
       },
@@ -99,7 +100,10 @@ describe("providers", () => {
 
     expect(result.provider).toBe("google");
     expect(result.images[0]?.mimeType).toBe("image/png");
-    expect(calls[0]).toMatchObject({ config: { imageConfig: { imageSize: "0.5K" } } });
+    expect(calls[0]).toMatchObject({
+      input: [{ type: "text", text: "cat" }],
+      response_format: { type: "image", delivery: "inline", image_size: "512" },
+    });
   });
 
   it("calls xAI JSON image generation endpoint", async () => {

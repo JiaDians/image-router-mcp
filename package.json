@@ -11,8 +11,12 @@
   "files": [
     "dist",
     "README.md",
+    "README.zh-TW.md",
     "LICENSE"
   ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "dev": "tsx src/index.ts",

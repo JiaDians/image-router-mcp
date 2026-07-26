@@ -3,46 +3,72 @@
 [![npm version](https://img.shields.io/npm/v/image-router-mcp.svg)](https://www.npmjs.com/package/image-router-mcp)
 [![npm downloads](https://img.shields.io/npm/dm/image-router-mcp.svg)](https://www.npmjs.com/package/image-router-mcp)
 
-English | [繁體中文](#繁體中文)
+English | [繁體中文](./README.zh-TW.md)
 
-Open-source MCP server for routing image generation and editing across xAI/Grok, Google Gemini/Nano Banana, and OpenAI.
+An open-source MCP server that routes image generation and editing to xAI/Grok, Google Gemini/Nano Banana, and OpenAI.
 
-It keeps model IDs flexible instead of locking tools to a small allowlist, so newly released image models can work as soon as the provider API supports the same image endpoint and parameters.
+Run it directly from npm with `npx`. You only need an API key for the provider you want to use.
 
 ## Features
 
-- Route image generation and editing through three MCP tools: xAI, Google, and OpenAI.
-- Use local images as references or edit inputs via `input_images`.
-- Save generated images to disk by default to avoid large base64 payloads over stdio.
-- Optionally return inline MCP image content for clients that can render images directly.
-- Override provider defaults with environment variables or per-call `model` arguments.
+- Three focused MCP tools for xAI, Google, and OpenAI.
+- Text-to-image plus local reference image and image-editing workflows.
+- Flexible model IDs, so compatible new models are not blocked by a fixed allowlist.
+- File output by default, avoiding large base64 payloads over stdio.
+- Optional inline image content for MCP clients that can display it.
 
-## Tools
+## Tools and default models
 
-| Tool | Provider | Supports |
-| --- | --- | --- |
-| `xai_generate_image` | xAI/Grok | Text-to-image and JSON image edits with up to 3 local `input_images` |
-| `google_generate_image` | Google Gemini/Nano Banana | Text-to-image and local reference/edit images through the Interactions API, including `512`, `1K`, `2K`, and `4K` image sizes where supported |
-| `openai_generate_image` | OpenAI | Text-to-image and local reference/edit images |
+| Tool | Provider | Built-in default model | Supports |
+| --- | --- | --- | --- |
+| `openai_generate_image` | OpenAI | `gpt-image-2` | Text-to-image and local reference/edit images |
+| `google_generate_image` | Google Gemini/Nano Banana | `gemini-3.1-flash-image` | Text-to-image and local reference/edit images through the Interactions API |
+| `xai_generate_image` | xAI/Grok | `grok-imagine-image-quality` | Text-to-image and edits with up to 3 local input images |
 
-## Model examples
+Model IDs are examples and defaults, not an allowlist. Other compatible model IDs can be supplied through the `model` argument.
 
-These are examples, not allowlists.
+## Prerequisites
 
-| Provider | Example models |
-| --- | --- |
-| xAI | `grok-imagine-image-quality`, `grok-imagine-image` |
-| Google | `gemini-3.1-flash-image`, `gemini-3.1-flash-lite-image`, `gemini-3-pro-image` |
-| OpenAI | `gpt-image-2` |
+- Node.js 20 or later, including `npm` and `npx`.
+- An MCP client that supports local stdio servers, such as Codex, Claude Desktop, or Cursor.
+- At least one provider API key:
+  - `OPENAI_API_KEY` for OpenAI
+  - `GOOGLE_API_KEY` or `GEMINI_API_KEY` for Google
+  - `XAI_API_KEY` for xAI
+
+Provider API usage may incur charges. Set only the keys for providers you intend to use.
+
+> [!WARNING]
+> Never commit real API keys. Prefer user-level config for settings that contain secrets, or forward keys from your existing environment when the MCP client supports it.
 
 ## Quick start
 
+The examples below configure OpenAI only. Replace or add the environment variables listed in [Configuration](#configuration) to use Google or xAI.
+
+### Codex
+
+Add the server from the command line:
+
 ```bash
-npm install
-npm run build
+codex mcp add image-router-mcp --env OPENAI_API_KEY=your_openai_key -- npx -y image-router-mcp
 ```
 
-For MCP clients, run the published package with `npx`:
+Or add it to `~/.codex/config.toml` for all projects, or `.codex/config.toml` for one trusted project:
+
+```toml
+[mcp_servers.image-router-mcp]
+command = "npx"
+args = ["-y", "image-router-mcp"]
+
+[mcp_servers.image-router-mcp.env]
+OPENAI_API_KEY = "your_openai_key"
+```
+
+Restart Codex after editing the file. Use `/mcp` to confirm that `image-router-mcp` and its three tools are available.
+
+### Claude Desktop
+
+Open **Settings > Developer > Edit Config** and add this server to `claude_desktop_config.json`:
 
 ```json
 {
@@ -51,8 +77,6 @@ For MCP clients, run the published package with `npx`:
       "command": "npx",
       "args": ["-y", "image-router-mcp"],
       "env": {
-        "XAI_API_KEY": "your_xai_key",
-        "GOOGLE_API_KEY": "your_google_key",
         "OPENAI_API_KEY": "your_openai_key"
       }
     }
@@ -60,24 +84,114 @@ For MCP clients, run the published package with `npx`:
 }
 ```
 
-> [!TIP]
-> Set only the API keys for the providers you use. Keys are checked lazily when each tool is called.
+Default config locations:
+
+- macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`
+- Windows: `%APPDATA%\Claude\claude_desktop_config.json`
+
+Completely quit and reopen Claude Desktop after saving the file.
+
+### Cursor
+
+Add the same JSON configuration shown above to one of these locations:
+
+- Global: `~/.cursor/mcp.json`
+- Project only: `.cursor/mcp.json`
+
+Open **Cursor Settings > Tools & MCP** to confirm that the server and tools are enabled.
+
+## Generate your first image
+
+After the server is connected, ask your MCP client:
+
+> Use `openai_generate_image` to create a 1024x1024 cinematic product photo of a transparent mechanical keyboard on a marble desk. Save it to `/absolute/path/to/generated-images` and return the saved file path.
+
+To edit an existing image:
+
+> Use `google_generate_image` with `/absolute/path/to/sketch.png` as the input image. Turn it into a polished 16:9 mobile app hero illustration and save the result to `/absolute/path/to/generated-images`.
+
+Use absolute paths in prompts and tool calls. Relative paths depend on the working directory chosen by the MCP client.
+
+## Paths and image output
+
+- `input_images` paths are resolved from the MCP server process working directory.
+- `output_path` can be either a file path or a directory.
+  - An existing directory, or a new path without a file extension, is treated as a directory.
+  - A path with a file extension is treated as the requested output filename. Multiple results receive numbered suffixes.
+- When `output_path` is omitted, files are saved under `DEFAULT_OUTPUT_DIR`, or `./generated-images` relative to the MCP server working directory.
+- Use absolute input and output paths for predictable behavior across clients.
+- For portable local-image use across providers, use PNG, JPG/JPEG, or WebP files. The Google and xAI loaders accept these extensions.
+- xAI accepts at most 3 `input_images`.
+
+### Return modes
+
+| Mode | Behavior |
+| --- | --- |
+| `file` | Default. Saves images to disk and returns their paths. |
+| `inline` | Returns MCP `image` content without saving it. Each image is limited by `inline_max_bytes`. |
+| `both` | Saves images and also returns inline MCP image content. |
+
+Use `file` for large images. Use `inline` or `both` only when the MCP client can display image content and the result fits its payload limits.
+
+## Tool parameters
+
+### Common parameters
+
+| Parameter | Required | Default | Description |
+| --- | --- | --- | --- |
+| `prompt` | Yes | — | Image generation or editing instructions. |
+| `model` | No | Provider default | Compatible provider model ID. |
+| `input_images` | No | `[]` | Local reference/edit image paths. |
+| `output_path` | No | `DEFAULT_OUTPUT_DIR` or `./generated-images` | Saved output file or directory. |
+| `return_mode` | No | `file` | `file`, `inline`, or `both`. |
+| `inline_max_bytes` | No | `4194304` (4 MiB) | Maximum size of each inline image. |
+| `n` | No | Provider default | Number of results, from 1 to 10, when supported. Google currently returns one image. |
+| `user` | No | — | Optional end-user identifier for provider abuse monitoring. |
+
+### OpenAI parameters
+
+| Parameter | Values or examples | Default |
+| --- | --- | --- |
+| `size` | `auto`, `1024x1024`, `1536x1024`, or another supported `WIDTHxHEIGHT` | Provider default |
+| `quality` | `auto`, `low`, `medium`, `high`, `standard`, `hd` | Provider default |
+| `background` | `transparent`, `opaque`, `auto` | Provider default |
+| `output_format` | `png`, `jpeg`, `webp` | `png` |
+| `moderation` | `low`, `auto` | Provider default |
+| `style` | `vivid`, `natural`; used with DALL-E 3 | Provider default |
+
+### Google parameters
+
+| Parameter | Values or examples | Default |
+| --- | --- | --- |
+| `aspect_ratio` | For example `1:1`, `16:9`, `9:16`, `4:3`, or `3:2` | Provider default |
+| `image_size` | `512`, `0.5K`, `1K`, `2K`, `4K`; availability depends on the model | Provider default |
+
+`0.5K` is accepted as a legacy alias and normalized to `512`.
+
+### xAI parameters
+
+| Parameter | Values or examples | Default |
+| --- | --- | --- |
+| `aspect_ratio` | For example `1:1`, `16:9`, `9:16`, `3:2`, or `auto` | Provider default |
+| `resolution` | `1k`, `2k` | Provider default |
 
 ## Configuration
 
-| Variable | Required | Description |
+| Variable | Required | Behavior |
 | --- | --- | --- |
-| `XAI_API_KEY` | For xAI tool | xAI API key. |
-| `GOOGLE_API_KEY` or `GEMINI_API_KEY` | For Google tool | Google Gemini API key. |
-| `OPENAI_API_KEY` | For OpenAI tool | OpenAI API key. |
-| `DEFAULT_XAI_IMAGE_MODEL` | No | Overrides the default xAI image model. |
-| `DEFAULT_GOOGLE_IMAGE_MODEL` | No | Overrides the default Google image model. |
-| `DEFAULT_OPENAI_IMAGE_MODEL` | No | Sets the default OpenAI image model when `model` is omitted. |
-| `DEFAULT_OUTPUT_DIR` | No | Directory for saved images. Defaults to `./generated-images`. |
+| `OPENAI_API_KEY` | For the OpenAI tool | OpenAI API key. |
+| `GOOGLE_API_KEY` or `GEMINI_API_KEY` | For the Google tool | Google Gemini API key. |
+| `XAI_API_KEY` | For the xAI tool | xAI API key. |
+| `DEFAULT_OPENAI_IMAGE_MODEL` | No | Default OpenAI model when `model` is omitted. An explicit `model` argument can override it. |
+| `DEFAULT_GOOGLE_IMAGE_MODEL` | No | Pins Google requests to this model and takes precedence over the per-call `model` argument. |
+| `DEFAULT_XAI_IMAGE_MODEL` | No | Pins xAI requests to this model and takes precedence over the per-call `model` argument. |
+| `DEFAULT_OUTPUT_DIR` | No | Default saved-image directory. Defaults to `./generated-images` from the MCP server working directory. |
 
-## How to use this MCP
+Keys are checked only when their corresponding tool is called, so one provider key is enough to start.
 
-After adding the server to your MCP client, ask the client to use one of the image tools. For example:
+## Advanced direct tool calls
+
+Most users can ask their MCP client in natural language. If your client supports direct tool invocation, the equivalent OpenAI request is:
 
 ```json
 {
@@ -87,12 +201,12 @@ After adding the server to your MCP client, ask the client to use one of the ima
     "model": "gpt-image-2",
     "size": "1024x1024",
     "return_mode": "file",
-    "output_path": "./generated-images"
+    "output_path": "/absolute/path/to/generated-images"
   }
 }
 ```
 
-To edit or reference existing local images, pass file paths with `input_images`:
+Google reference-image example:
 
 ```json
 {
@@ -100,25 +214,42 @@ To edit or reference existing local images, pass file paths with `input_images`:
   "arguments": {
     "prompt": "Turn this sketch into a polished mobile app hero illustration",
     "model": "gemini-3.1-flash-image",
-    "input_images": ["./assets/sketch.png"],
+    "input_images": ["/absolute/path/to/sketch.png"],
     "aspect_ratio": "16:9",
     "image_size": "512",
-    "return_mode": "both"
+    "return_mode": "file",
+    "output_path": "/absolute/path/to/generated-images"
   }
 }
 ```
 
-### Return modes
+## Troubleshooting
 
-| Mode | Behavior |
-| --- | --- |
-| `file` | Default. Saves images to disk and returns file paths. |
-| `inline` | Returns MCP `image` content blocks, capped by `inline_max_bytes`. |
-| `both` | Saves images to disk and also returns inline image content. |
+### `npx` is not found
 
-Use `file` for large generations. Use `inline` or `both` only when your MCP client can display image content and the images fit within your payload limits.
+Install Node.js 20 or later and confirm that both `node --version` and `npx --version` work in a new terminal.
+
+### The MCP tools do not appear
+
+- Check the JSON or TOML syntax and the config file location.
+- Completely restart the MCP client after editing its configuration.
+- In Codex, use `/mcp`; in Cursor, check **Settings > Tools & MCP**.
+
+### Authentication or billing errors
+
+Confirm that the key matches the selected tool and that the provider account has access, billing, or credits enabled. Only the provider whose tool is called checks its key.
+
+### An input image cannot be found
+
+Replace relative paths with absolute paths that are readable by the local MCP server process.
+
+### An inline image exceeds 4 MiB
+
+Use `return_mode: "file"`, or raise `inline_max_bytes` only if the client can accept the larger payload.
 
 ## Development
+
+For contributors working from the source repository:
 
 ```bash
 npm install
@@ -128,127 +259,6 @@ npm run ci
 
 `npm run ci` runs type checking, tests, and a production build.
 
-## 繁體中文
+## License
 
-開源 MCP 伺服器，可將圖片生成與編輯請求路由到 xAI/Grok、Google Gemini/Nano Banana 與 OpenAI。
-
-此專案刻意接受彈性的模型 ID，而不是把工具鎖在固定清單內；只要供應商 API 支援相同圖片端點與參數，新模型通常可以直接使用。
-
-## 功能
-
-- 透過三個 MCP 工具路由圖片生成與編輯：xAI、Google、OpenAI。
-- 使用本機圖片作為參考圖或編輯輸入，透過 `input_images` 傳入。
-- 預設將生成圖片儲存到磁碟，避免透過 stdio 傳送大型 base64 payload。
-- 可選擇回傳 inline MCP 圖片內容，讓支援的客戶端直接顯示圖片。
-- 可用環境變數或每次呼叫的 `model` 參數覆寫預設模型。
-
-## 工具
-
-| 工具 | 供應商 | 支援內容 |
-| --- | --- | --- |
-| `xai_generate_image` | xAI/Grok | 文字生成圖片，以及最多 3 張本機 `input_images` 的 JSON 圖片編輯 |
-| `google_generate_image` | Google Gemini/Nano Banana | 透過 Interactions API 進行文字生成圖片與本機參考圖/編輯圖；支援供應商允許的 `512`、`1K`、`2K`、`4K` 圖片尺寸 |
-| `openai_generate_image` | OpenAI | 文字生成圖片，以及本機參考圖/編輯圖 |
-
-## 模型範例
-
-以下是範例，不是允許清單。
-
-| 供應商 | 模型範例 |
-| --- | --- |
-| xAI | `grok-imagine-image-quality`, `grok-imagine-image` |
-| Google | `gemini-3.1-flash-image`, `gemini-3.1-flash-lite-image`, `gemini-3-pro-image` |
-| OpenAI | `gpt-image-2` |
-
-## 快速開始
-
-```bash
-npm install
-npm run build
-```
-
-在 MCP 客戶端中，可用 `npx` 執行已發布的套件：
-
-```json
-{
-  "mcpServers": {
-    "image-router-mcp": {
-      "command": "npx",
-      "args": ["-y", "image-router-mcp"],
-      "env": {
-        "XAI_API_KEY": "your_xai_key",
-        "GOOGLE_API_KEY": "your_google_key",
-        "OPENAI_API_KEY": "your_openai_key"
-      }
-    }
-  }
-}
-```
-
-> [!TIP]
-> 只需要設定會用到的供應商 API Key。Key 會在呼叫對應工具時才檢查。
-
-## 設定
-
-| 變數 | 必要性 | 說明 |
-| --- | --- | --- |
-| `XAI_API_KEY` | 使用 xAI 工具時需要 | xAI API Key。 |
-| `GOOGLE_API_KEY` 或 `GEMINI_API_KEY` | 使用 Google 工具時需要 | Google Gemini API Key。 |
-| `OPENAI_API_KEY` | 使用 OpenAI 工具時需要 | OpenAI API Key。 |
-| `DEFAULT_XAI_IMAGE_MODEL` | 否 | 覆寫預設 xAI 圖片模型。 |
-| `DEFAULT_GOOGLE_IMAGE_MODEL` | 否 | 覆寫預設 Google 圖片模型。 |
-| `DEFAULT_OPENAI_IMAGE_MODEL` | 否 | 未傳入 `model` 時使用的預設 OpenAI 圖片模型。 |
-| `DEFAULT_OUTPUT_DIR` | 否 | 圖片輸出資料夾，預設為 `./generated-images`。 |
-
-## 這個 MCP 怎麼用
-
-將 server 加到 MCP 客戶端後，請客戶端呼叫其中一個圖片工具。例如：
-
-```json
-{
-  "tool": "openai_generate_image",
-  "arguments": {
-    "prompt": "A cinematic product photo of a transparent mechanical keyboard on a marble desk",
-    "model": "gpt-image-2",
-    "size": "1024x1024",
-    "return_mode": "file",
-    "output_path": "./generated-images"
-  }
-}
-```
-
-若要使用既有本機圖片作為編輯或參考輸入，傳入 `input_images`：
-
-```json
-{
-  "tool": "google_generate_image",
-  "arguments": {
-    "prompt": "Turn this sketch into a polished mobile app hero illustration",
-    "model": "gemini-3.1-flash-image",
-    "input_images": ["./assets/sketch.png"],
-    "aspect_ratio": "16:9",
-    "image_size": "512",
-    "return_mode": "both"
-  }
-}
-```
-
-### 回傳模式
-
-| 模式 | 行為 |
-| --- | --- |
-| `file` | 預設。將圖片存到磁碟並回傳檔案路徑。 |
-| `inline` | 回傳 MCP `image` content block，大小受 `inline_max_bytes` 限制。 |
-| `both` | 同時儲存圖片到磁碟並回傳 inline 圖片內容。 |
-
-大型生成結果建議使用 `file`。只有在 MCP 客戶端支援圖片顯示、且圖片大小符合 payload 限制時，才使用 `inline` 或 `both`。
-
-## 開發
-
-```bash
-npm install
-npm run dev
-npm run ci
-```
-
-`npm run ci` 會執行型別檢查、測試與正式建置。
+[MIT](./LICENSE)

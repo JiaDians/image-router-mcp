@@ -47,7 +47,7 @@
 呼叫供應商 API 可能產生費用。只需設定實際要使用的供應商 Key。
 
 > [!WARNING]
-> 請勿將真實 API Key 提交到版本控制。含有密鑰的設定建議放在使用者層級；若 MCP 客戶端支援，也可從既有環境變數轉送 Key。
+> 請勿將真實 API Key 提交到版本控制。含有密鑰的設定建議放在使用者層級，若 MCP 客戶端支援，也可從既有環境變數轉送 Key。
 
 ## 快速開始
 
@@ -125,8 +125,8 @@ OPENAI_API_KEY = "your_openai_key"
 - `input_images` 路徑會從 MCP server process 的工作目錄開始解析。
 - `output_path` 可以是檔案路徑或資料夾。
   - 已存在的資料夾，或沒有副檔名的新路徑，會被視為資料夾。
-  - 帶有副檔名的路徑會被視為指定輸出檔名；若有多張結果，檔名會加入編號。
-- 未傳入 `output_path` 時，圖片會儲存在 `DEFAULT_OUTPUT_DIR`；若未設定該變數，則使用 MCP server 工作目錄下的 `./generated-images`。
+  - 帶有副檔名的路徑會被視為指定輸出檔名，若有多張結果，檔名會加入編號。
+- 未傳入 `output_path` 時，圖片會儲存在 `DEFAULT_OUTPUT_DIR`，若未設定該變數，則使用 MCP server 工作目錄下的 `./generated-images`。
 - 建議輸入與輸出都使用絕對路徑，確保不同客戶端有一致結果。
 - 若要跨供應商使用本機圖片，建議採用 PNG、JPG/JPEG 或 WebP。Google 與 xAI 的載入器接受這些副檔名。
 - xAI Imagine Image 2.0 最多接受 5 張 `input_images`，舊模型維持 3 張限制。
@@ -136,7 +136,7 @@ OPENAI_API_KEY = "your_openai_key"
 | 模式 | 行為 |
 | --- | --- |
 | `file` | 預設。將圖片儲存到磁碟並回傳路徑。 |
-| `inline` | 不儲存檔案，直接回傳 MCP `image` content；每張圖片受 `inline_max_bytes` 限制。 |
+| `inline` | 不儲存檔案，直接回傳 MCP `image` content，每張圖片受 `inline_max_bytes` 限制。 |
 | `both` | 同時儲存圖片並回傳 inline MCP 圖片內容。 |
 
 大型圖片建議使用 `file`。只有在 MCP 客戶端可以顯示圖片、且結果符合 payload 限制時，才使用 `inline` 或 `both`。
@@ -153,7 +153,7 @@ OPENAI_API_KEY = "your_openai_key"
 | `output_path` | 否 | `DEFAULT_OUTPUT_DIR` 或 `./generated-images` | 儲存結果的檔案或資料夾。 |
 | `return_mode` | 否 | `file` | `file`、`inline` 或 `both`。 |
 | `inline_max_bytes` | 否 | `4194304`（4 MiB） | 每張 inline 圖片允許的最大大小。 |
-| `n` | 否 | 供應商預設值 | 供應商支援時的結果數量，範圍為 1 到 10；Google 目前回傳一張。 |
+| `n` | 否 | 供應商預設值 | 供應商支援時的結果數量，範圍為 1 到 10，Google 目前回傳一張。 |
 | `user` | 否 | — | 選用的終端使用者識別碼，供供應商進行濫用監控。 |
 
 ### OpenAI 參數
@@ -166,14 +166,14 @@ OPENAI_API_KEY = "your_openai_key"
 | `output_format` | `png`、`jpeg`、`webp` | `png` |
 | `output_compression` | 整數 `0`–`100`，僅供 GPT Image 的 JPEG／WebP 輸出使用 | 供應商預設值 |
 | `moderation` | `low`、`auto` | 供應商預設值 |
-| `style` | `vivid`、`natural`；供 DALL-E 3 使用 | 供應商預設值 |
+| `style` | `vivid`、`natural`，供 DALL-E 3 使用 | 供應商預設值 |
 
 ### Google 參數
 
 | 參數 | 值或範例 | 預設值 |
 | --- | --- | --- |
 | `aspect_ratio` | 例如 `1:1`、`16:9`、`9:16`、`4:3` 或 `3:2` | 供應商預設值 |
-| `image_size` | `512`、`0.5K`、`1K`、`2K`、`4K`；實際可用值依模型而定 | 供應商預設值 |
+| `image_size` | `512`、`0.5K`、`1K`、`2K`、`4K`，實際可用值依模型而定 | 供應商預設值 |
 | `output_format` | `png`、`jpeg` | 供應商預設值 |
 | `thinking_level` | `minimal`、`high`，供 Gemini 3.1 Flash Image／Flash Lite Image 使用 | 供應商預設值 |
 | `previous_interaction_id` | 前次 Google 結果的 `metadata.interactionId` | 無 |
@@ -199,10 +199,10 @@ OPENAI_API_KEY = "your_openai_key"
 | `OPENAI_API_KEY` | 使用 OpenAI 工具時需要 | OpenAI API Key。 |
 | `GOOGLE_API_KEY` 或 `GEMINI_API_KEY` | 使用 Google 工具時需要 | Google Gemini API Key。 |
 | `XAI_API_KEY` | 使用 xAI 工具時需要 | xAI API Key。 |
-| `DEFAULT_OPENAI_IMAGE_MODEL` | 否 | 未傳入 `model` 時使用的 OpenAI 預設模型；明確傳入的 `model` 可以覆寫。 |
+| `DEFAULT_OPENAI_IMAGE_MODEL` | 否 | 未傳入 `model` 時使用的 OpenAI 預設模型，明確傳入的 `model` 可以覆寫。 |
 | `DEFAULT_GOOGLE_IMAGE_MODEL` | 否 | 將 Google 請求固定到此模型，優先於每次呼叫的 `model` 參數。 |
 | `DEFAULT_XAI_IMAGE_MODEL` | 否 | 將 xAI 請求固定到此模型，優先於每次呼叫的 `model` 參數。 |
-| `DEFAULT_OUTPUT_DIR` | 否 | 預設圖片儲存資料夾；預設為 MCP server 工作目錄下的 `./generated-images`。 |
+| `DEFAULT_OUTPUT_DIR` | 否 | 預設圖片儲存資料夾，預設為 MCP server 工作目錄下的 `./generated-images`。 |
 
 Key 只會在呼叫對應工具時檢查，因此只設定一個供應商 Key 即可開始使用。
 
@@ -250,7 +250,7 @@ Google 參考圖範例：
 
 - 檢查 JSON 或 TOML 語法，以及設定檔位置。
 - 編輯設定後，完整重新啟動 MCP 客戶端。
-- Codex 使用 `/mcp` 檢查；Cursor 前往 **Settings > Tools & MCP**。
+- Codex 使用 `/mcp` 檢查，Cursor 前往 **Settings > Tools & MCP**。
 
 ### API 驗證或帳務錯誤
 
@@ -262,7 +262,7 @@ Google 參考圖範例：
 
 ### Inline 圖片超過 4 MiB
 
-改用 `return_mode: "file"`；只有在客戶端能接受較大 payload 時，才提高 `inline_max_bytes`。
+改用 `return_mode: "file"`，只有在客戶端能接受較大 payload 時，才提高 `inline_max_bytes`。
 
 ## 開發
 

@@ -8,7 +8,7 @@ export const returnModeSchema = z
   .describe("How generated images are returned. Use file for large images; inline embeds base64 image content in the MCP response.");
 
 const nonEmptyString = z.string().trim().min(1);
-const defaultOpenAIImageModel = process.env.DEFAULT_OPENAI_IMAGE_MODEL ?? "gpt-image-2";
+const defaultOpenAIImageModel = process.env.DEFAULT_OPENAI_IMAGE_MODEL ?? "gpt-image-2.5-sunburst";
 
 const commonImageShape = {
   prompt: nonEmptyString.describe("Image generation or editing instructions."),
@@ -28,11 +28,12 @@ const commonImageShape = {
 
 export const openAIInputShape = {
   ...commonImageShape,
-  model: nonEmptyString.default(defaultOpenAIImageModel).describe("OpenAI image model ID. Defaults to DEFAULT_OPENAI_IMAGE_MODEL or gpt-image-2."),
+  model: nonEmptyString.default(defaultOpenAIImageModel).describe("OpenAI image model ID. Defaults to DEFAULT_OPENAI_IMAGE_MODEL or gpt-image-2.5-sunburst. Use gpt-image-2.5-flare for everyday generation."),
   size: nonEmptyString.optional().describe("OpenAI size, such as auto, 1024x1024, 1536x1024, or any supported WIDTHxHEIGHT."),
-  quality: z.enum(["auto", "low", "medium", "high", "standard", "hd"]).optional().describe("OpenAI quality."),
+  quality: z.enum(["auto", "low", "medium", "high", "xhigh", "max", "standard", "hd"]).optional().describe("OpenAI quality. xhigh and max require GPT Image 2.5 or a compatible newer model. Higher quality can increase cost and latency."),
   background: z.enum(["transparent", "opaque", "auto"]).optional().describe("OpenAI background option."),
   output_format: z.enum(["png", "jpeg", "webp"]).default("png").describe("Output image format."),
+  output_compression: z.number().int().min(0).max(100).optional().describe("Output compression from 0 to 100 for JPEG or WebP GPT Image output."),
   moderation: z.enum(["low", "auto"]).optional().describe("OpenAI moderation setting for supported models."),
   style: z.enum(["vivid", "natural"]).optional().describe("DALL-E 3 style option."),
 } as const;
@@ -40,6 +41,9 @@ export const openAIInputShape = {
 export const googleInputShape = {
   ...commonImageShape,
   model: nonEmptyString.default("gemini-3.1-flash-image").describe("Google image model ID. Defaults to Nano Banana 2."),
+  output_format: z.enum(["png", "jpeg"]).optional().describe("Requested Google image output format. Omit to use the provider default."),
+  previous_interaction_id: nonEmptyString.optional().describe("Continue a Google image editing conversation using metadata.interactionId from a previous result. Requires that interaction to remain available in the same provider account."),
+  thinking_level: z.enum(["minimal", "high"]).optional().describe("Thinking level for Gemini 3.1 Flash Image and Flash Lite Image. Higher thinking can increase cost and latency."),
   aspect_ratio: nonEmptyString.optional().describe("Aspect ratio, for example 1:1, 16:9, 9:16, 4:3, or 3:2."),
   image_size: z
     .enum(["512", "0.5K", "1K", "2K", "4K"])
@@ -49,8 +53,9 @@ export const googleInputShape = {
 
 export const xaiInputShape = {
   ...commonImageShape,
-  input_images: z.array(nonEmptyString).max(3).optional().describe("Local image paths used as edit/reference inputs. xAI supports up to 3 input images."),
-  model: nonEmptyString.default("grok-imagine-image-quality").describe("xAI/Grok image model ID."),
+  input_images: z.array(nonEmptyString).max(5).optional().describe("Local image paths used as edit/reference inputs. Imagine Image 2.0 supports up to 5 input images, older models up to 3."),
+  model: nonEmptyString.default("grok-imagine-image-2.0").describe("xAI/Grok image model ID. Defaults to Imagine Image 2.0."),
+  quality: z.enum(["low", "medium", "auto"]).optional().describe("Imagine Image 2.0 quality. Provider auto currently uses low for generation and medium for editing, with different costs. Set low or medium to pin quality."),
   aspect_ratio: nonEmptyString.optional().describe("Aspect ratio, for example 1:1, 16:9, 9:16, 3:2, or auto."),
   resolution: z.enum(["1k", "2k"]).optional().describe("xAI image resolution."),
 } as const;

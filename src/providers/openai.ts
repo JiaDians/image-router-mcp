@@ -47,10 +47,20 @@ async function imageFromOpenAIItem(item: { b64_json?: string | null; url?: strin
 }
 
 export async function generateOpenAIImage(params: OpenAIParams, client: OpenAIImageClient = getOpenAIClient()): Promise<ProviderResult> {
-  const model = params.model ?? process.env.DEFAULT_OPENAI_IMAGE_MODEL ?? "gpt-image-2";
+  const model = params.model ?? process.env.DEFAULT_OPENAI_IMAGE_MODEL ?? "gpt-image-2.5-sunburst";
   const outputFormat = params.output_format ?? "png";
   const inputImages = params.input_images ?? [];
   const dallEModel = isDallEModel(model);
+  if (params.output_compression !== undefined && (dallEModel || outputFormat === "png")) {
+    throw new UserInputError("output_compression requires a GPT Image model with output_format jpeg or webp.");
+  }
+  if ((params.quality === "xhigh" || params.quality === "max") &&
+      (dallEModel || /^gpt-image-(?:1(?:[.-]|$)|2(?:-|$))/.test(model))) {
+    throw new UserInputError("Quality xhigh and max require GPT Image 2.5 or a compatible newer model.");
+  }
+  // SDK 6 keeps Node.js 20 support. It forwards the API's new quality values unchanged,
+  // but its type declarations predate GPT Image 2.5. Wire-format tests cover both endpoints.
+  const quality = params.quality as OpenAI.ImageGenerateParamsNonStreaming["quality"];
   const common = {
     model,
     prompt: params.prompt,
@@ -62,6 +72,7 @@ export async function generateOpenAIImage(params: OpenAIParams, client: OpenAIIm
       : {
           background: params.background,
           output_format: outputFormat,
+          output_compression: params.output_compression,
         }),
   };
 
@@ -72,7 +83,7 @@ export async function generateOpenAIImage(params: OpenAIParams, client: OpenAIIm
         }
         return client.images.edit({
           ...common,
-          quality: params.quality,
+          quality: quality as OpenAI.ImageEditParamsNonStreaming["quality"],
           image:
             inputImages.length === 1
               ? createReadStream(inputImages[0]!)
@@ -81,7 +92,7 @@ export async function generateOpenAIImage(params: OpenAIParams, client: OpenAIIm
       })()
     : await client.images.generate({
         ...common,
-        quality: params.quality,
+        quality,
         ...(dallEModel ? { style: params.style } : { moderation: params.moderation }),
       });
 

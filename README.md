@@ -21,11 +21,19 @@ Run it directly from npm with `npx`. You only need an API key for the provider y
 
 | Tool | Provider | Built-in default model | Supports |
 | --- | --- | --- | --- |
-| `openai_generate_image` | OpenAI | `gpt-image-2` | Text-to-image and local reference/edit images |
+| `openai_generate_image` | OpenAI | `gpt-image-2.5-sunburst` | Text-to-image and local reference/edit images, including `xhigh`/`max` quality |
 | `google_generate_image` | Google Gemini/Nano Banana | `gemini-3.1-flash-image` | Text-to-image and local reference/edit images through the Interactions API |
-| `xai_generate_image` | xAI/Grok | `grok-imagine-image-quality` | Text-to-image and edits with up to 3 local input images |
+| `xai_generate_image` | xAI/Grok | `grok-imagine-image-2.0` | Text-to-image and edits with up to 5 local input images |
 
 Model IDs are examples and defaults, not an allowlist. Other compatible model IDs can be supplied through the `model` argument.
+
+### Model update notes (2026-09-09)
+
+- OpenAI: Sunburst is the default for editing precision. Choose `gpt-image-2.5-flare` for everyday generation, or explicitly set `gpt-image-2` to retain the previous model. `xhigh` and `max` require GPT Image 2.5 or a compatible newer model. [Official guide](https://developers.openai.com/api/docs/guides/image-generation)
+- Google: `gemini-3.1-flash-lite-image` (Nano Banana 2 Lite) is an optional faster, lower-cost model, limited to `1K` output. The default remains `gemini-3.1-flash-image`. [Official guide](https://ai.google.dev/gemini-api/docs/image-generation)
+- xAI: Imagine Image 2.0 replaces the previous built-in default. The old `grok-imagine-image-quality` slug is scheduled to redirect to 2.0 at `low` quality on November 2, 2026. With 2.0, omitted `quality` uses provider `auto`, currently `low` for generation and `medium` for edits. Pin `quality` to control this cost/quality choice. Environment model pins still take precedence. [Migration guide](https://docs.x.ai/developers/migration/imagine-image-quality-nov-2)
+
+Model access depends on your provider account. No automatic fallback to another paid model is performed.
 
 ## Prerequisites
 
@@ -121,7 +129,7 @@ Use absolute paths in prompts and tool calls. Relative paths depend on the worki
 - When `output_path` is omitted, files are saved under `DEFAULT_OUTPUT_DIR`, or `./generated-images` relative to the MCP server working directory.
 - Use absolute input and output paths for predictable behavior across clients.
 - For portable local-image use across providers, use PNG, JPG/JPEG, or WebP files. The Google and xAI loaders accept these extensions.
-- xAI accepts at most 3 `input_images`.
+- xAI Imagine Image 2.0 accepts at most 5 `input_images`. Older model IDs retain the 3-image limit.
 
 ### Return modes
 
@@ -153,9 +161,10 @@ Use `file` for large images. Use `inline` or `both` only when the MCP client can
 | Parameter | Values or examples | Default |
 | --- | --- | --- |
 | `size` | `auto`, `1024x1024`, `1536x1024`, or another supported `WIDTHxHEIGHT` | Provider default |
-| `quality` | `auto`, `low`, `medium`, `high`, `standard`, `hd` | Provider default |
+| `quality` | `auto`, `low`, `medium`, `high`, `xhigh`, `max`, `standard`, `hd` (model-dependent) | Provider default |
 | `background` | `transparent`, `opaque`, `auto` | Provider default |
 | `output_format` | `png`, `jpeg`, `webp` | `png` |
+| `output_compression` | Integer `0`–`100`, GPT Image JPEG/WebP output only | Provider default |
 | `moderation` | `low`, `auto` | Provider default |
 | `style` | `vivid`, `natural`; used with DALL-E 3 | Provider default |
 
@@ -165,8 +174,13 @@ Use `file` for large images. Use `inline` or `both` only when the MCP client can
 | --- | --- | --- |
 | `aspect_ratio` | For example `1:1`, `16:9`, `9:16`, `4:3`, or `3:2` | Provider default |
 | `image_size` | `512`, `0.5K`, `1K`, `2K`, `4K`; availability depends on the model | Provider default |
+| `output_format` | `png`, `jpeg` | Provider default |
+| `thinking_level` | `minimal`, `high`, for Gemini 3.1 Flash Image / Flash Lite Image | Provider default |
+| `previous_interaction_id` | `metadata.interactionId` from a previous Google result | None |
 
 `0.5K` is accepted as a legacy alias and normalized to `512`.
+
+For a follow-up edit, pass the previous result's `metadata.interactionId` as `previous_interaction_id` with the new prompt. The previous interaction must still be available in the same Google account. This uses provider-stored conversation context and follows Google's retention policy. A stale or unavailable ID returns an error without silently starting a new generation. Lite is not optimized for sequential editing. Higher thinking levels can increase cost and latency.
 
 ### xAI parameters
 
@@ -174,6 +188,9 @@ Use `file` for large images. Use `inline` or `both` only when the MCP client can
 | --- | --- | --- |
 | `aspect_ratio` | For example `1:1`, `16:9`, `9:16`, `3:2`, or `auto` | Provider default |
 | `resolution` | `1k`, `2k` | Provider default |
+| `quality` | `low`, `medium`, `auto`, for Imagine Image 2.0 or compatible newer models | Provider `auto` |
+
+Aspect ratios also accept `21:9` and `5:2`. When xAI returns its serving model ID, it is included as `metadata.servedModel`. The top-level `model` continues to identify the requested model.
 
 ## Configuration
 
@@ -198,7 +215,7 @@ Most users can ask their MCP client in natural language. If your client supports
   "tool": "openai_generate_image",
   "arguments": {
     "prompt": "A cinematic product photo of a transparent mechanical keyboard on a marble desk",
-    "model": "gpt-image-2",
+    "model": "gpt-image-2.5-sunburst",
     "size": "1024x1024",
     "return_mode": "file",
     "output_path": "/absolute/path/to/generated-images"

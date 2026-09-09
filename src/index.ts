@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { pathToFileURL } from "node:url";
+import { readFileSync } from "node:fs";
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
@@ -48,7 +49,7 @@ function errorResult(error: unknown): CallToolResult {
 export function createServer(): McpServer {
   const server = new McpServer({
     name: "image-router-mcp",
-    version: "0.1.0",
+    version: (JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string }).version,
   });
 
   server.registerTool(
@@ -56,7 +57,7 @@ export function createServer(): McpServer {
     {
       title: "OpenAI image generation and editing",
       description:
-        "Generate or edit images with OpenAI image models. Model is a flexible string so newly released image models are not blocked.",
+        "Generate or edit images with OpenAI GPT Image 2.5 Sunburst and Flare, including xhigh/max quality and JPEG/WebP compression. Compatible model IDs remain flexible.",
       inputSchema: openAIInputShape,
     },
     async (rawParams) => {
@@ -75,7 +76,7 @@ export function createServer(): McpServer {
     {
       title: "Google Gemini/Nano Banana image generation and editing",
       description:
-        "Generate or edit images with Google Gemini image models, including Nano Banana, Nano Banana 2, and Nano Banana Pro model IDs.",
+        "Generate or edit images with Google Gemini image models, including Nano Banana 2, Nano Banana 2 Lite, and Nano Banana Pro. Continue edits with previous_interaction_id and choose PNG/JPEG output.",
       inputSchema: googleInputShape,
     },
     async (rawParams) => {
@@ -94,7 +95,7 @@ export function createServer(): McpServer {
     {
       title: "xAI/Grok image generation and editing",
       description:
-        "Generate or edit images with xAI Grok Imagine models. Local input_images are sent as data URIs for the xAI JSON image edit endpoint.",
+        "Generate or edit images with xAI Imagine Image 2.0, with low/medium/auto quality and up to five local reference images sent as data URIs. Older model IDs remain available.",
       inputSchema: xaiInputShape,
     },
     async (rawParams) => {

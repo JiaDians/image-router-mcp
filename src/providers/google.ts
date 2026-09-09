@@ -1,7 +1,7 @@
 import { GoogleGenAI } from "@google/genai";
 
 import { base64FromUrl, bytesFromBase64, loadInputImages } from "../files.js";
-import { requireEnv } from "../errors.js";
+import { requireEnv, UserInputError } from "../errors.js";
 import type { GoogleParams } from "../schemas.js";
 import type { GeneratedImage, ProviderResult } from "../types.js";
 
@@ -26,6 +26,9 @@ export function setGoogleClientForTests(client: GoogleImageClient | undefined): 
 
 export async function generateGoogleImage(params: GoogleParams, client: GoogleImageClient = getGoogleClient()): Promise<ProviderResult> {
   const model = process.env.DEFAULT_GOOGLE_IMAGE_MODEL ?? params.model;
+  if (/^gemini-3\.1-flash-lite-image(?:-|$)/.test(model) && params.image_size && params.image_size !== "1K") {
+    throw new UserInputError("Gemini 3.1 Flash Lite Image supports only image_size 1K.");
+  }
   const inputImages = await loadInputImages(params.input_images);
   const input = [
     ...inputImages.map((image) => ({
@@ -39,9 +42,12 @@ export async function generateGoogleImage(params: GoogleParams, client: GoogleIm
   const response = await client.interactions.create({
     model,
     input,
+    ...(params.previous_interaction_id ? { previous_interaction_id: params.previous_interaction_id } : {}),
+    ...(params.thinking_level ? { generation_config: { thinking_level: params.thinking_level } } : {}),
     response_format: {
       type: "image",
       delivery: "inline",
+      ...(params.output_format ? { mime_type: `image/${params.output_format}` as "image/png" | "image/jpeg" } : {}),
       ...(params.aspect_ratio ? { aspect_ratio: params.aspect_ratio } : {}),
       ...(params.image_size ? { image_size: params.image_size === "0.5K" ? "512" : params.image_size } : {}),
     },
@@ -52,7 +58,7 @@ export async function generateGoogleImage(params: GoogleParams, client: GoogleIm
   if (outputImage?.data) {
     image = {
       data: outputImage.data,
-      mimeType: outputImage.mime_type ?? "image/png",
+      mimeType: outputImage.mime_type ?? `image/${params.output_format ?? "png"}`,
       bytes: bytesFromBase64(outputImage.data),
     };
   } else if (outputImage?.uri) {

@@ -28,11 +28,30 @@ describe("tool schemas", () => {
     expect(googleParamsSchema.parse({ prompt: "cat", image_size: "0.5K" }).image_size).toBe("0.5K");
   });
 
-  it("rejects more than three xAI input images", () => {
+  it("accepts the new OpenAI qualities and bounds output compression", () => {
+    for (const quality of ["xhigh", "max"]) {
+      expect(openAIParamsSchema.parse({ prompt: "cat", quality }).quality).toBe(quality);
+    }
+    for (const value of [-1, 101, 1.5]) {
+      expect(() => openAIParamsSchema.parse({ prompt: "cat", output_compression: value })).toThrow();
+    }
+    expect(openAIParamsSchema.parse({ prompt: "cat", output_compression: 0 }).output_compression).toBe(0);
+  });
+
+  it("defaults to Imagine Image 2.0 and accepts five references and new quality values", () => {
+    for (const quality of ["low", "medium", "auto"]) {
+      const params = xaiParamsSchema.parse({ prompt: "cat", quality, input_images: Array(5).fill("a.png") });
+      expect(params.model).toBe("grok-imagine-image-2.0");
+      expect(params.quality).toBe(quality);
+    }
+    expect(() => xaiParamsSchema.parse({ prompt: "cat", quality: "high" })).toThrow();
+  });
+
+  it("rejects more than five xAI input images", () => {
     expect(() =>
       xaiParamsSchema.parse({
         prompt: "cat",
-        input_images: ["a.png", "b.png", "c.png", "d.png"],
+        input_images: ["a.png", "b.png", "c.png", "d.png", "e.png", "f.png"],
       }),
     ).toThrow();
   });

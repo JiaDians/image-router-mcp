@@ -21,11 +21,19 @@
 
 | 工具 | 供應商 | 內建預設模型 | 支援內容 |
 | --- | --- | --- | --- |
-| `openai_generate_image` | OpenAI | `gpt-image-2` | 文字生成圖片及本機參考圖／編輯圖 |
+| `openai_generate_image` | OpenAI | `gpt-image-2.5-sunburst` | 文字生成圖片及本機參考圖／編輯圖，支援 `xhigh`／`max` 品質 |
 | `google_generate_image` | Google Gemini/Nano Banana | `gemini-3.1-flash-image` | 透過 Interactions API 進行文字生成圖片及本機參考圖／編輯圖 |
-| `xai_generate_image` | xAI/Grok | `grok-imagine-image-quality` | 文字生成圖片，以及最多 3 張本機輸入圖的編輯 |
+| `xai_generate_image` | xAI/Grok | `grok-imagine-image-2.0` | 文字生成圖片，以及最多 5 張本機輸入圖的編輯 |
 
 以上模型是範例與預設值，不是允許清單。可透過 `model` 參數傳入其他相容的模型 ID。
+
+### 模型更新說明（2026-09-09）
+
+- OpenAI：預設使用偏重精準編輯的 Sunburst，日常生成可選 `gpt-image-2.5-flare`。若要維持先前模型，可明確指定 `gpt-image-2`。`xhigh`、`max` 需使用 GPT Image 2.5 或相容的新模型。[官方指南](https://developers.openai.com/api/docs/guides/image-generation)
+- Google：可選速度更快、成本較低的 `gemini-3.1-flash-lite-image`（Nano Banana 2 Lite），僅支援 `1K` 輸出。預設仍為 `gemini-3.1-flash-image`。[官方指南](https://ai.google.dev/gemini-api/docs/image-generation)
+- xAI：內建預設改為 Imagine Image 2.0。舊 `grok-imagine-image-quality` 預計於 2026 年 11 月 2 日轉向 2.0 的 `low` 品質。2.0 未指定 `quality` 時採供應商的 `auto`，目前生成使用 `low`、編輯使用 `medium`，費用隨實際品質而異。可明確指定品質，環境變數固定模型的行為仍保留。[遷移指南](https://docs.x.ai/developers/migration/imagine-image-quality-nov-2)
+
+模型存取權依供應商帳戶而定。無法使用時，不會自動改呼叫其他付費模型。
 
 ## 前置需求
 
@@ -121,7 +129,7 @@ OPENAI_API_KEY = "your_openai_key"
 - 未傳入 `output_path` 時，圖片會儲存在 `DEFAULT_OUTPUT_DIR`；若未設定該變數，則使用 MCP server 工作目錄下的 `./generated-images`。
 - 建議輸入與輸出都使用絕對路徑，確保不同客戶端有一致結果。
 - 若要跨供應商使用本機圖片，建議採用 PNG、JPG/JPEG 或 WebP。Google 與 xAI 的載入器接受這些副檔名。
-- xAI 最多接受 3 張 `input_images`。
+- xAI Imagine Image 2.0 最多接受 5 張 `input_images`，舊模型維持 3 張限制。
 
 ### 回傳模式
 
@@ -153,9 +161,10 @@ OPENAI_API_KEY = "your_openai_key"
 | 參數 | 值或範例 | 預設值 |
 | --- | --- | --- |
 | `size` | `auto`、`1024x1024`、`1536x1024` 或其他支援的 `WIDTHxHEIGHT` | 供應商預設值 |
-| `quality` | `auto`、`low`、`medium`、`high`、`standard`、`hd` | 供應商預設值 |
+| `quality` | `auto`、`low`、`medium`、`high`、`xhigh`、`max`、`standard`、`hd`，依模型支援 | 供應商預設值 |
 | `background` | `transparent`、`opaque`、`auto` | 供應商預設值 |
 | `output_format` | `png`、`jpeg`、`webp` | `png` |
+| `output_compression` | 整數 `0`–`100`，僅供 GPT Image 的 JPEG／WebP 輸出使用 | 供應商預設值 |
 | `moderation` | `low`、`auto` | 供應商預設值 |
 | `style` | `vivid`、`natural`；供 DALL-E 3 使用 | 供應商預設值 |
 
@@ -165,8 +174,13 @@ OPENAI_API_KEY = "your_openai_key"
 | --- | --- | --- |
 | `aspect_ratio` | 例如 `1:1`、`16:9`、`9:16`、`4:3` 或 `3:2` | 供應商預設值 |
 | `image_size` | `512`、`0.5K`、`1K`、`2K`、`4K`；實際可用值依模型而定 | 供應商預設值 |
+| `output_format` | `png`、`jpeg` | 供應商預設值 |
+| `thinking_level` | `minimal`、`high`，供 Gemini 3.1 Flash Image／Flash Lite Image 使用 | 供應商預設值 |
+| `previous_interaction_id` | 前次 Google 結果的 `metadata.interactionId` | 無 |
 
 `0.5K` 是相容舊版的別名，送出前會正規化為 `512`。
+
+連續編輯時，將前次結果的 `metadata.interactionId` 放入 `previous_interaction_id`，並提供新的提示詞。前次互動必須仍可由同一 Google 帳戶存取。此功能使用供應商儲存的對話脈絡，適用 Google 的資料保留政策。ID 過期或無法使用時會回報錯誤，不會悄悄重新生成。Lite 不以連續編輯為主要用途，提高思考等級可能增加費用與等待時間。
 
 ### xAI 參數
 
@@ -174,6 +188,9 @@ OPENAI_API_KEY = "your_openai_key"
 | --- | --- | --- |
 | `aspect_ratio` | 例如 `1:1`、`16:9`、`9:16`、`3:2` 或 `auto` | 供應商預設值 |
 | `resolution` | `1k`、`2k` | 供應商預設值 |
+| `quality` | `low`、`medium`、`auto`，供 Imagine Image 2.0 或相容新模型使用 | 供應商 `auto` |
+
+長寬比亦可指定 `21:9`、`5:2`。xAI 回傳實際服務模型時，會記錄於 `metadata.servedModel`。最外層的 `model` 仍表示請求指定的模型。
 
 ## 環境設定
 
@@ -198,7 +215,7 @@ Key 只會在呼叫對應工具時檢查，因此只設定一個供應商 Key �
   "tool": "openai_generate_image",
   "arguments": {
     "prompt": "A cinematic product photo of a transparent mechanical keyboard on a marble desk",
-    "model": "gpt-image-2",
+    "model": "gpt-image-2.5-sunburst",
     "size": "1024x1024",
     "return_mode": "file",
     "output_path": "/absolute/path/to/generated-images"

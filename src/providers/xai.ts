@@ -1,5 +1,5 @@
 import { base64FromUrl, bytesFromBase64, loadInputImages, toDataUri } from "../files.js";
-import { requireEnv } from "../errors.js";
+import { requireEnv, UserInputError } from "../errors.js";
 import type { XAIParams } from "../schemas.js";
 import type { GeneratedImage, ProviderResult } from "../types.js";
 
@@ -10,6 +10,7 @@ type XAIImageData = {
 };
 
 type XAIImageResponse = {
+  model?: string;
   data?: XAIImageData[];
   usage?: Record<string, unknown>;
 };
@@ -35,6 +36,13 @@ async function imageFromXAIItem(item: XAIImageData): Promise<GeneratedImage> {
 
 export async function generateXAIImage(params: XAIParams, fetchImpl: FetchLike = fetch): Promise<ProviderResult> {
   const model = process.env.DEFAULT_XAI_IMAGE_MODEL ?? params.model;
+  const legacyModel = /^grok-imagine-image(?:-quality|-pro)?(?:-latest|-\d{8})?$/.test(model);
+  if (legacyModel && (params.input_images?.length ?? 0) > 3) {
+    throw new UserInputError("This older xAI model supports up to 3 input images. Use grok-imagine-image-2.0 for up to 5.");
+  }
+  if (legacyModel && params.quality !== undefined) {
+    throw new UserInputError("The quality parameter requires grok-imagine-image-2.0 or a compatible newer model.");
+  }
   const inputImages = await loadInputImages(params.input_images);
   const isEdit = inputImages.length > 0;
   const body: Record<string, unknown> = {
@@ -43,6 +51,7 @@ export async function generateXAIImage(params: XAIParams, fetchImpl: FetchLike =
     n: params.n,
     aspect_ratio: params.aspect_ratio,
     resolution: params.resolution,
+    quality: params.quality,
     response_format: "b64_json",
     user: params.user,
   };
@@ -80,6 +89,7 @@ export async function generateXAIImage(params: XAIParams, fetchImpl: FetchLike =
     images: await Promise.all(data.map(imageFromXAIItem)),
     metadata: {
       usage: "usage" in responseBody ? responseBody.usage : undefined,
+      servedModel: "model" in responseBody ? responseBody.model : undefined,
     },
   };
 }

@@ -73,6 +73,7 @@ export async function generateOpenAIImage(params: OpenAIParams, client: OpenAIIm
           background: params.background,
           output_format: outputFormat,
           output_compression: params.output_compression,
+          moderation: params.moderation,
         }),
   };
 
@@ -93,7 +94,7 @@ export async function generateOpenAIImage(params: OpenAIParams, client: OpenAIIm
     : await client.images.generate({
         ...common,
         quality,
-        ...(dallEModel ? { style: params.style } : { moderation: params.moderation }),
+        ...(dallEModel ? { style: params.style } : {}),
       });
 
   const data = "data" in response ? response.data ?? [] : [];

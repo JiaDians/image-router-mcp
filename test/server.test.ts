@@ -31,6 +31,11 @@ describe("MCP client interoperability", () => {
       expect(tools.find((tool) => tool.name === "google_generate_image")?.inputSchema.properties).toHaveProperty("previous_interaction_id");
       expect(tools.find((tool) => tool.name === "xai_generate_image")?.inputSchema.properties?.input_images).toMatchObject({ maxItems: 5 });
 
+      const missingArguments = await client.callTool({ name: "openai_generate_image" });
+      expect(missingArguments.isError).toBe(true);
+      expect(JSON.stringify(missingArguments.content)).toContain("prompt");
+      expect(calls).toHaveLength(0);
+
       const result = await client.callTool({ name: "openai_generate_image", arguments: {
         prompt: "cat", model: "gpt-image-2.5-flare", quality: "max", return_mode: "inline",
       } });

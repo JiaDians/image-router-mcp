@@ -57,7 +57,7 @@ export function createServer(): McpServer {
     {
       title: "OpenAI image generation and editing",
       description:
-        "Generate or edit images with OpenAI GPT Image 2.5 Sunburst and Flare, including xhigh/max quality and JPEG/WebP compression. Compatible model IDs remain flexible.",
+        "Generate or edit images with OpenAI GPT Image 2.5 Sunburst and Flare, including xhigh/max quality, JPEG/WebP compression and optional moderation on both endpoints. Compatible model IDs remain flexible.",
       inputSchema: openAIInputShape,
     },
     async (rawParams) => {

@@ -1,6 +1,6 @@
 {
   "name": "image-router-mcp",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "MCP server for routing image generation and editing across xAI, Google Gemini/Nano Banana, and OpenAI.",
   "type": "module",
   "bin": {
@@ -38,7 +38,7 @@
   "license": "MIT",
   "dependencies": {
     "@google/genai": "2.21.0",
-    "@modelcontextprotocol/sdk": "1.30.0",
+    "@modelcontextprotocol/sdk": "1.32.0",
     "openai": "6.49.0",
     "zod": "4.4.3"
   },

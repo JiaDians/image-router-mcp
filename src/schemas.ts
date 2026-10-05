@@ -34,7 +34,7 @@ export const openAIInputShape = {
   background: z.enum(["transparent", "opaque", "auto"]).optional().describe("OpenAI background option."),
   output_format: z.enum(["png", "jpeg", "webp"]).default("png").describe("Output image format."),
   output_compression: z.number().int().min(0).max(100).optional().describe("Output compression from 0 to 100 for JPEG or WebP GPT Image output."),
-  moderation: z.enum(["low", "auto"]).optional().describe("OpenAI moderation setting for supported models."),
+  moderation: z.enum(["low", "auto"]).optional().describe("Moderation for GPT Image generation and editing. Omit to use the provider default. Not sent to DALL-E models."),
   style: z.enum(["vivid", "natural"]).optional().describe("DALL-E 3 style option."),
 } as const;
 

@@ -27,13 +27,17 @@
 
 以上模型是範例與預設值，不是允許清單。可透過 `model` 參數傳入其他相容的模型 ID。
 
-### 模型更新說明（2026-09-09）
+### 模型更新說明（2026-10-05 查核）
 
 - OpenAI：預設使用偏重精準編輯的 Sunburst，日常生成可選 `gpt-image-2.5-flare`。若要維持先前模型，可明確指定 `gpt-image-2`。`xhigh`、`max` 需使用 GPT Image 2.5 或相容的新模型。[官方指南](https://developers.openai.com/api/docs/guides/image-generation)
 - Google：可選速度更快、成本較低的 `gemini-3.1-flash-lite-image`（Nano Banana 2 Lite），僅支援 `1K` 輸出。預設仍為 `gemini-3.1-flash-image`。[官方指南](https://ai.google.dev/gemini-api/docs/image-generation)
 - xAI：內建預設改為 Imagine Image 2.0。舊 `grok-imagine-image-quality` 預計於 2026 年 11 月 2 日轉向 2.0 的 `low` 品質。2.0 未指定 `quality` 時採供應商的 `auto`，目前生成使用 `low`、編輯使用 `medium`，費用隨實際品質而異。可明確指定品質，環境變數固定模型的行為仍保留。[遷移指南](https://docs.x.ai/developers/migration/imagine-image-quality-nov-2)
 
 模型存取權依供應商帳戶而定。無法使用時，不會自動改呼叫其他付費模型。
+
+0.2.1 維持以上預設值及 Node.js 20 支援，修正 GPT Image 編輯時的 `moderation` 傳遞與 xAI 舊日期版模型的限制檢查，更新 MCP SDK 至 1.32.0 並修補兩項間接依賴漏洞。官方來源、暫緩項目及驗證範圍見[十月查核紀錄](https://github.com/JiaDians/image-router-mcp/blob/main/docs/provider-audits/2026-10-05.md)。
+
+若固定使用舊 OpenAI 模型，請留意停用日期：`gpt-image-1` 為 2026 年 10 月 23 日，`gpt-image-1-mini`、`gpt-image-1.5`、`chatgpt-image-latest` 為 2026 年 12 月 1 日。本工具不會暗中替換指定模型。[官方棄用公告](https://developers.openai.com/api/docs/deprecations)
 
 ## 前置需求
 
@@ -165,7 +169,7 @@ OPENAI_API_KEY = "your_openai_key"
 | `background` | `transparent`、`opaque`、`auto` | 供應商預設值 |
 | `output_format` | `png`、`jpeg`、`webp` | `png` |
 | `output_compression` | 整數 `0`–`100`，僅供 GPT Image 的 JPEG／WebP 輸出使用 | 供應商預設值 |
-| `moderation` | `low`、`auto` | 供應商預設值 |
+| `moderation` | `low`、`auto`，適用 GPT Image 生成與編輯，不傳給 DALL-E | 供應商預設值 |
 | `style` | `vivid`、`natural`，供 DALL-E 3 使用 | 供應商預設值 |
 
 ### Google 參數
@@ -191,6 +195,8 @@ OPENAI_API_KEY = "your_openai_key"
 | `quality` | `low`、`medium`、`auto`，供 Imagine Image 2.0 或相容新模型使用 | 供應商 `auto` |
 
 長寬比亦可指定 `21:9`、`5:2`。xAI 回傳實際服務模型時，會記錄於 `metadata.servedModel`。最外層的 `model` 仍表示請求指定的模型。
+
+`grok-imagine-image-2026-03-02` 等舊日期版別名維持三張參考圖限制，不接受 2.0 才支援的 `quality` 參數。透過 `DEFAULT_XAI_IMAGE_MODEL` 固定模型時亦會檢查。
 
 ## 環境設定
 

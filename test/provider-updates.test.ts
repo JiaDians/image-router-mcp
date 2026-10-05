@@ -40,14 +40,14 @@ describe("provider update wire contracts", () => {
       },
     });
     const result = await generateOpenAIImage(openAIParamsSchema.parse({
-      prompt: "cat", model, quality: "max", output_format: "webp", output_compression: 0,
+      prompt: "cat", model, quality: "max", output_format: "webp", output_compression: 0, moderation: "low",
     }), client);
     expect(requests[0]?.url).toBe("https://api.openai.com/v1/images/generations");
-    expect(await requests[0]!.json()).toMatchObject({ model, quality: "max", output_compression: 0, output_format: "webp" });
+    expect(await requests[0]!.json()).toMatchObject({ model, quality: "max", output_compression: 0, output_format: "webp", moderation: "low" });
     expect(result.images[0]?.mimeType).toBe("image/webp");
   });
 
-  it("serializes GPT Image 2.5 edit quality and compression into multipart fields", async () => {
+  it.each(["low", "auto", undefined] as const)("serializes GPT Image edit options with moderation %s", async (moderation) => {
     const file = await inputImage();
     const requests: Request[] = [];
     const client = new OpenAI({
@@ -59,13 +59,34 @@ describe("provider update wire contracts", () => {
     });
     await generateOpenAIImage(openAIParamsSchema.parse({
       prompt: "cat", model: "gpt-image-2.5-sunburst", quality: "xhigh",
-      input_images: [file], output_format: "jpeg", output_compression: 80,
+      input_images: [file], output_format: "jpeg", output_compression: 80, moderation,
     }), client);
     expect(requests[0]?.url).toBe("https://api.openai.com/v1/images/edits");
     const body = await requests[0]!.formData();
     expect(body.get("quality")).toBe("xhigh");
     expect(body.get("output_compression")).toBe("80");
+    expect(body.get("moderation")).toBe(moderation ?? null);
     expect(body.get("image")).toBeInstanceOf(File);
+  });
+
+  it.each([false, true])("does not forward GPT-only moderation to DALL-E (edit: %s)", async (edit) => {
+    const requests: Request[] = [];
+    const client = new OpenAI({
+      apiKey: "test-key", maxRetries: 0,
+      fetch: async (url, init) => {
+        requests.push(new Request(url, init));
+        return Response.json({ created: 1, data: [{ b64_json: imageData }] });
+      },
+    });
+    await generateOpenAIImage(openAIParamsSchema.parse({
+      prompt: "cat", model: "dall-e-2", moderation: "low",
+      input_images: edit ? [await inputImage()] : undefined,
+    }), client);
+    if (edit) {
+      expect((await requests[0]!.formData()).has("moderation")).toBe(false);
+    } else {
+      expect(await requests[0]!.json()).not.toHaveProperty("moderation");
+    }
   });
 
   it("rejects incompatible OpenAI options before sending a request", async () => {
@@ -139,5 +160,35 @@ describe("provider update wire contracts", () => {
     await expect(generateXAIImage(xaiParamsSchema.parse({ prompt: "cat", input_images: Array(4).fill("missing.png") }), fetchImpl)).rejects.toThrow(/up to 3/);
     await expect(generateXAIImage(xaiParamsSchema.parse({ prompt: "cat", quality: "low" }), fetchImpl)).rejects.toThrow(/quality parameter/);
     expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["grok-imagine-image-2026-03-02", false],
+    ["grok-imagine-image-2026-03-02", true],
+    ["grok-imagine-image-20260302", false],
+    ["grok-imagine-image-pro-latest", false],
+  ] as const)("checks legacy xAI alias %s (environment pin: %s)", async (model, pinned) => {
+    if (pinned) vi.stubEnv("DEFAULT_XAI_IMAGE_MODEL", model);
+    const fetchImpl = vi.fn();
+    const base = { prompt: "cat", model: pinned ? "grok-imagine-image-2.0" : model };
+    await expect(generateXAIImage(xaiParamsSchema.parse({ ...base, input_images: Array(4).fill("missing.png") }), fetchImpl)).rejects.toThrow(/up to 3/);
+    await expect(generateXAIImage(xaiParamsSchema.parse({ ...base, quality: "low" }), fetchImpl)).rejects.toThrow(/quality parameter/);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["grok-imagine-image-2026-03-02", 3, undefined],
+    ["grok-imagine-image-2.0-20260828", 5, "low"],
+    ["grok-imagine-image-3.0", 5, "medium"],
+  ] as const)("keeps compatible requests for xAI model %s", async (model, count, quality) => {
+    vi.stubEnv("XAI_API_KEY", "test-key");
+    const file = await inputImage();
+    const fetchImpl = vi.fn(async () => Response.json({ data: [{ b64_json: imageData }] }));
+    await generateXAIImage(xaiParamsSchema.parse({ prompt: "cat", model, quality, input_images: Array(count).fill(file) }), fetchImpl);
+    const [, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    const body = JSON.parse(String(init.body));
+    expect(body.model).toBe(model);
+    expect(body.images).toHaveLength(count);
+    expect(body.quality).toBe(quality);
   });
 });

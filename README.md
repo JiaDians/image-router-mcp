@@ -27,13 +27,17 @@ Run it directly from npm with `npx`. You only need an API key for the provider y
 
 Model IDs are examples and defaults, not an allowlist. Other compatible model IDs can be supplied through the `model` argument.
 
-### Model update notes (2026-09-09)
+### Model update notes (checked 2026-10-05)
 
 - OpenAI: Sunburst is the default for editing precision. Choose `gpt-image-2.5-flare` for everyday generation, or explicitly set `gpt-image-2` to retain the previous model. `xhigh` and `max` require GPT Image 2.5 or a compatible newer model. [Official guide](https://developers.openai.com/api/docs/guides/image-generation)
 - Google: `gemini-3.1-flash-lite-image` (Nano Banana 2 Lite) is an optional faster, lower-cost model, limited to `1K` output. The default remains `gemini-3.1-flash-image`. [Official guide](https://ai.google.dev/gemini-api/docs/image-generation)
 - xAI: Imagine Image 2.0 replaces the previous built-in default. The old `grok-imagine-image-quality` slug is scheduled to redirect to 2.0 at `low` quality on November 2, 2026. With 2.0, omitted `quality` uses provider `auto`, currently `low` for generation and `medium` for edits. Pin `quality` to control this cost/quality choice. Environment model pins still take precedence. [Migration guide](https://docs.x.ai/developers/migration/imagine-image-quality-nov-2)
 
 Model access depends on your provider account. No automatic fallback to another paid model is performed.
+
+Version 0.2.1 keeps these defaults and Node.js 20 support. It fixes `moderation` forwarding for GPT Image edits, validates legacy xAI dated aliases, and updates MCP SDK 1.32.0 plus two vulnerable transitive dependencies. See the [October audit](https://github.com/JiaDians/image-router-mcp/blob/main/docs/provider-audits/2026-10-05.md) for sources, deferred changes and verification limits.
+
+If you pin an older OpenAI model, review its retirement date: `gpt-image-1` on October 23, 2026, and `gpt-image-1-mini`, `gpt-image-1.5`, `chatgpt-image-latest` on December 1, 2026. Explicit pins are not silently migrated. [Official deprecations](https://developers.openai.com/api/docs/deprecations)
 
 ## Prerequisites
 
@@ -165,7 +169,7 @@ Use `file` for large images. Use `inline` or `both` only when the MCP client can
 | `background` | `transparent`, `opaque`, `auto` | Provider default |
 | `output_format` | `png`, `jpeg`, `webp` | `png` |
 | `output_compression` | Integer `0`–`100`, GPT Image JPEG/WebP output only | Provider default |
-| `moderation` | `low`, `auto` | Provider default |
+| `moderation` | `low`, `auto`, for GPT Image generation and editing (not sent to DALL-E) | Provider default |
 | `style` | `vivid`, `natural`; used with DALL-E 3 | Provider default |
 
 ### Google parameters
@@ -191,6 +195,8 @@ For a follow-up edit, pass the previous result's `metadata.interactionId` as `pr
 | `quality` | `low`, `medium`, `auto`, for Imagine Image 2.0 or compatible newer models | Provider `auto` |
 
 Aspect ratios also accept `21:9` and `5:2`. When xAI returns its serving model ID, it is included as `metadata.servedModel`. The top-level `model` continues to identify the requested model.
+
+Legacy dated aliases such as `grok-imagine-image-2026-03-02` retain the three-reference limit and reject the 2.0-only `quality` parameter, including when selected through `DEFAULT_XAI_IMAGE_MODEL`.
 
 ## Configuration
 

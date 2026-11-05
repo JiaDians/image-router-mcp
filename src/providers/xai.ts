@@ -37,7 +37,8 @@ async function imageFromXAIItem(item: XAIImageData): Promise<GeneratedImage> {
 export async function generateXAIImage(params: XAIParams, fetchImpl: FetchLike = fetch): Promise<ProviderResult> {
   const model = process.env.DEFAULT_XAI_IMAGE_MODEL ?? params.model;
   const legacyModel = /^grok-imagine-image(?:-quality|-pro)?(?:-latest|-\d{8}|-\d{4}-\d{2}-\d{2})?$/.test(model);
-  if (legacyModel && (params.input_images?.length ?? 0) > 3) {
+  const redirectedToLow = model === "grok-imagine-image-quality" || model === "grok-imagine-image-pro";
+  if (legacyModel && !redirectedToLow && (params.input_images?.length ?? 0) > 3) {
     throw new UserInputError("This older xAI model supports up to 3 input images. Use grok-imagine-image-2.0 for up to 5.");
   }
   if (legacyModel && params.quality !== undefined) {

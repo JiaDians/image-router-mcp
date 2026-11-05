@@ -26,6 +26,12 @@ export function setGoogleClientForTests(client: GoogleImageClient | undefined): 
 
 export async function generateGoogleImage(params: GoogleParams, client: GoogleImageClient = getGoogleClient()): Promise<ProviderResult> {
   const model = process.env.DEFAULT_GOOGLE_IMAGE_MODEL ?? params.model;
+  if (params.thinking_level === "medium" && /^gemini-3\.1-flash(?:-lite)?-image(?:-|$)/.test(model)) {
+    throw new UserInputError("Use gemini-nano-banana-2.1 for medium thinking, or choose minimal/high on Flash Image.");
+  }
+  if (/^gemini-nano-banana-2\.1(?:-|$)/.test(model) && (params.input_images?.length ?? 0) > 14) {
+    throw new UserInputError("Nano Banana 2.1 supports up to 14 reference images.");
+  }
   if (/^gemini-3\.1-flash-lite-image(?:-|$)/.test(model) && params.image_size && params.image_size !== "1K") {
     throw new UserInputError("Gemini 3.1 Flash Lite Image supports only image_size 1K.");
   }

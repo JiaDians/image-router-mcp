@@ -29,6 +29,11 @@ describe("MCP client interoperability", () => {
       expect(tools.map((tool) => tool.name).sort()).toEqual(["google_generate_image", "openai_generate_image", "xai_generate_image"]);
       expect(tools.find((tool) => tool.name === "openai_generate_image")?.inputSchema.properties?.quality).toMatchObject({ enum: expect.arrayContaining(["xhigh", "max"]) });
       expect(tools.find((tool) => tool.name === "google_generate_image")?.inputSchema.properties).toHaveProperty("previous_interaction_id");
+      const openAIFields = tools.find((tool) => tool.name === "openai_generate_image")?.inputSchema.properties;
+      expect(openAIFields?.output_format).toMatchObject({ enum: expect.arrayContaining(["svg", "gif"]) });
+      expect(openAIFields?.frame_count).toMatchObject({ minimum: 2, maximum: 16 });
+      expect(openAIFields).toHaveProperty("markup");
+      expect(tools.find((tool) => tool.name === "google_generate_image")?.inputSchema.properties?.thinking_level).toMatchObject({ enum: expect.arrayContaining(["medium"]) });
       expect(tools.find((tool) => tool.name === "xai_generate_image")?.inputSchema.properties?.input_images).toMatchObject({ maxItems: 5 });
 
       const missingArguments = await client.callTool({ name: "openai_generate_image" });

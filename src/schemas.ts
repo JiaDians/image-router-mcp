@@ -32,7 +32,11 @@ export const openAIInputShape = {
   size: nonEmptyString.optional().describe("OpenAI size, such as auto, 1024x1024, 1536x1024, or any supported WIDTHxHEIGHT."),
   quality: z.enum(["auto", "low", "medium", "high", "xhigh", "max", "standard", "hd"]).optional().describe("OpenAI quality. xhigh and max require GPT Image 2.5 or a compatible newer model. Higher quality can increase cost and latency."),
   background: z.enum(["transparent", "opaque", "auto"]).optional().describe("OpenAI background option."),
-  output_format: z.enum(["png", "jpeg", "webp"]).default("png").describe("Output image format."),
+  output_format: z.enum(["png", "jpeg", "webp", "svg", "gif"]).default("png").describe("SVG and animated GIF are generation-only on GPT Image 2.6. SVG requires n=1."),
+  complexity: z.enum(["low", "medium", "high"]).optional().describe("GPT Image 2.6 planning complexity, independent of rendering quality."),
+  frame_count: z.number().int().min(2).max(16).optional().describe("GIF generation only. 2–16 frames (portable range across the guide and API reference)."),
+  frame_duration_ms: z.number().int().min(20).max(2000).optional().describe("GIF generation only. Frame delay in milliseconds, rounded by the provider to 10 ms."),
+  markup: nonEmptyString.optional().describe("Local transparent PNG annotation overlay for a GPT Image 2.5/2.6 edit. Match the first input image's oriented dimensions."),
   output_compression: z.number().int().min(0).max(100).optional().describe("Output compression from 0 to 100 for JPEG or WebP GPT Image output."),
   moderation: z.enum(["low", "auto"]).optional().describe("Moderation for GPT Image generation and editing. Omit to use the provider default. Not sent to DALL-E models."),
   style: z.enum(["vivid", "natural"]).optional().describe("DALL-E 3 style option."),
@@ -43,7 +47,7 @@ export const googleInputShape = {
   model: nonEmptyString.default("gemini-3.1-flash-image").describe("Google image model ID. Defaults to Nano Banana 2."),
   output_format: z.enum(["png", "jpeg"]).optional().describe("Requested Google image output format. Omit to use the provider default."),
   previous_interaction_id: nonEmptyString.optional().describe("Continue a Google image editing conversation using metadata.interactionId from a previous result. Requires that interaction to remain available in the same provider account."),
-  thinking_level: z.enum(["minimal", "high"]).optional().describe("Thinking level for Gemini 3.1 Flash Image and Flash Lite Image. Higher thinking can increase cost and latency."),
+  thinking_level: z.enum(["minimal", "medium", "high"]).optional().describe("Nano Banana 2.1 supports minimal, medium and high. Older Flash Image and Lite accept minimal or high."),
   aspect_ratio: nonEmptyString.optional().describe("Aspect ratio, for example 1:1, 16:9, 9:16, 4:3, or 3:2."),
   image_size: z
     .enum(["512", "0.5K", "1K", "2K", "4K"])
@@ -53,7 +57,7 @@ export const googleInputShape = {
 
 export const xaiInputShape = {
   ...commonImageShape,
-  input_images: z.array(nonEmptyString).max(5).optional().describe("Local image paths used as edit/reference inputs. Imagine Image 2.0 supports up to 5 input images, older models up to 3."),
+  input_images: z.array(nonEmptyString).max(5).optional().describe("Up to 5 local references for Imagine Image 2.0 and its redirected quality/pro slugs. Up to 3 for legacy 1.0."),
   model: nonEmptyString.default("grok-imagine-image-2.0").describe("xAI/Grok image model ID. Defaults to Imagine Image 2.0."),
   quality: z.enum(["low", "medium", "auto"]).optional().describe("Imagine Image 2.0 quality. Provider auto currently uses low for generation and medium for editing, with different costs. Set low or medium to pin quality."),
   aspect_ratio: nonEmptyString.optional().describe("Aspect ratio, for example 1:1, 16:9, 9:16, 3:2, or auto."),

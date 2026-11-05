@@ -27,15 +27,15 @@ Run it directly from npm with `npx`. You only need an API key for the provider y
 
 Model IDs are examples and defaults, not an allowlist. Other compatible model IDs can be supplied through the `model` argument.
 
-### Model update notes (checked 2026-10-05)
+### Model update notes (checked 2026-11-05)
 
-- OpenAI: Sunburst is the default for editing precision. Choose `gpt-image-2.5-flare` for everyday generation, or explicitly set `gpt-image-2` to retain the previous model. `xhigh` and `max` require GPT Image 2.5 or a compatible newer model. [Official guide](https://developers.openai.com/api/docs/guides/image-generation)
-- Google: `gemini-3.1-flash-lite-image` (Nano Banana 2 Lite) is an optional faster, lower-cost model, limited to `1K` output. The default remains `gemini-3.1-flash-image`. [Official guide](https://ai.google.dev/gemini-api/docs/image-generation)
-- xAI: Imagine Image 2.0 replaces the previous built-in default. The old `grok-imagine-image-quality` slug is scheduled to redirect to 2.0 at `low` quality on November 2, 2026. With 2.0, omitted `quality` uses provider `auto`, currently `low` for generation and `medium` for edits. Pin `quality` to control this cost/quality choice. Environment model pins still take precedence. [Migration guide](https://docs.x.ai/developers/migration/imagine-image-quality-nov-2)
+- OpenAI: Select `gpt-image-2.6-sunburst` or `gpt-image-2.6-flare` for complexity control and SVG/GIF generation. For example, pass `model: "gpt-image-2.6-flare", output_format: "svg", n: 1` with your prompt. The default stays on 2.5 Sunburst. [Image guide](https://developers.openai.com/api/docs/guides/image-generation)
+- Google: For new projects, select `gemini-nano-banana-2.1` for conversational edits, up to 14 references and medium thinking. The compatibility default `gemini-3.1-flash-image` is deprecated with no shutdown date announced. [Model card](https://aistudio.google.com/docs/models/gemini-nano-banana-2.1)
+- xAI: Since November 2 the exact `grok-imagine-image-quality` and `grok-imagine-image-pro` slugs route to Imagine Image 2.0 at low quality. Use `grok-imagine-image-2.0` explicitly to select quality. [Migration guide](https://docs.x.ai/developers/migration/imagine-image-quality-nov-2)
 
 Model access depends on your provider account. No automatic fallback to another paid model is performed.
 
-Version 0.2.1 keeps these defaults and Node.js 20 support. It fixes `moderation` forwarding for GPT Image edits, validates legacy xAI dated aliases, and updates MCP SDK 1.32.0 plus two vulnerable transitive dependencies. See the [October audit](https://github.com/JiaDians/image-router-mcp/blob/main/docs/provider-audits/2026-10-05.md) for sources, deferred changes and verification limits.
+No configuration change is required. See the [November audit](https://github.com/JiaDians/image-router-mcp/blob/main/docs/provider-audits/2026-11-05.md) for API limits and dependency decisions.
 
 If you pin an older OpenAI model, review its retirement date: `gpt-image-1` on October 23, 2026, and `gpt-image-1-mini`, `gpt-image-1.5`, `chatgpt-image-latest` on December 1, 2026. Explicit pins are not silently migrated. [Official deprecations](https://developers.openai.com/api/docs/deprecations)
 
@@ -133,7 +133,7 @@ Use absolute paths in prompts and tool calls. Relative paths depend on the worki
 - When `output_path` is omitted, files are saved under `DEFAULT_OUTPUT_DIR`, or `./generated-images` relative to the MCP server working directory.
 - Use absolute input and output paths for predictable behavior across clients.
 - For portable local-image use across providers, use PNG, JPG/JPEG, or WebP files. The Google and xAI loaders accept these extensions.
-- xAI Imagine Image 2.0 accepts at most 5 `input_images`. Older model IDs retain the 3-image limit.
+- xAI Imagine Image 2.0 and the redirected quality/pro slugs accept at most 5 `input_images`. Legacy 1.0 models retain the 3-image limit.
 
 ### Return modes
 
@@ -167,7 +167,10 @@ Use `file` for large images. Use `inline` or `both` only when the MCP client can
 | `size` | `auto`, `1024x1024`, `1536x1024`, or another supported `WIDTHxHEIGHT` | Provider default |
 | `quality` | `auto`, `low`, `medium`, `high`, `xhigh`, `max`, `standard`, `hd` (model-dependent) | Provider default |
 | `background` | `transparent`, `opaque`, `auto` | Provider default |
-| `output_format` | `png`, `jpeg`, `webp` | `png` |
+| `output_format` | `png`, `jpeg`, `webp`, or 2.6 generation-only `svg` / `gif`. SVG requires `n: 1`. | `png` |
+| `complexity` | `low`, `medium`, `high` on 2.6, independently of `quality` | Provider default |
+| `frame_count` / `frame_duration_ms` | GIF only: 2–16 frames, 20–2000 ms per frame | Provider default |
+| `markup` | Path to a transparent PNG overlay matching the first input image's dimensions after orientation, for GPT Image 2.5/2.6 edits | None |
 | `output_compression` | Integer `0`–`100`, GPT Image JPEG/WebP output only | Provider default |
 | `moderation` | `low`, `auto`, for GPT Image generation and editing (not sent to DALL-E) | Provider default |
 | `style` | `vivid`, `natural`; used with DALL-E 3 | Provider default |
@@ -179,7 +182,7 @@ Use `file` for large images. Use `inline` or `both` only when the MCP client can
 | `aspect_ratio` | For example `1:1`, `16:9`, `9:16`, `4:3`, or `3:2` | Provider default |
 | `image_size` | `512`, `0.5K`, `1K`, `2K`, `4K`; availability depends on the model | Provider default |
 | `output_format` | `png`, `jpeg` | Provider default |
-| `thinking_level` | `minimal`, `high`, for Gemini 3.1 Flash Image / Flash Lite Image | Provider default |
+| `thinking_level` | `minimal`, `high`, plus `medium` on Nano Banana 2.1 | Provider default |
 | `previous_interaction_id` | `metadata.interactionId` from a previous Google result | None |
 
 `0.5K` is accepted as a legacy alias and normalized to `512`.

@@ -27,15 +27,15 @@
 
 以上模型是範例與預設值，不是允許清單。可透過 `model` 參數傳入其他相容的模型 ID。
 
-### 模型更新說明（2026-10-05 查核）
+### 模型更新說明（2026-11-05 查核）
 
-- OpenAI：預設使用偏重精準編輯的 Sunburst，日常生成可選 `gpt-image-2.5-flare`。若要維持先前模型，可明確指定 `gpt-image-2`。`xhigh`、`max` 需使用 GPT Image 2.5 或相容的新模型。[官方指南](https://developers.openai.com/api/docs/guides/image-generation)
-- Google：可選速度更快、成本較低的 `gemini-3.1-flash-lite-image`（Nano Banana 2 Lite），僅支援 `1K` 輸出。預設仍為 `gemini-3.1-flash-image`。[官方指南](https://ai.google.dev/gemini-api/docs/image-generation)
-- xAI：內建預設改為 Imagine Image 2.0。舊 `grok-imagine-image-quality` 預計於 2026 年 11 月 2 日轉向 2.0 的 `low` 品質。2.0 未指定 `quality` 時採供應商的 `auto`，目前生成使用 `low`、編輯使用 `medium`，費用隨實際品質而異。可明確指定品質，環境變數固定模型的行為仍保留。[遷移指南](https://docs.x.ai/developers/migration/imagine-image-quality-nov-2)
+- OpenAI：指定 `gpt-image-2.6-sunburst` 或 `gpt-image-2.6-flare` 即可控制構圖複雜度、生成 SVG 或動態 GIF。例如在提示詞之外傳入 `model: "gpt-image-2.6-flare", output_format: "svg", n: 1`。預設仍為 2.5 Sunburst。[影像指南](https://developers.openai.com/api/docs/guides/image-generation)
+- Google：新專案建議選用 `gemini-nano-banana-2.1`，可接續編輯、使用最多 14 張參考圖及中等思考等級。為相容舊設定，本工具仍預設使用 `gemini-3.1-flash-image`。Google 已將其列為棄用，但尚未公告停用日。[模型文件](https://aistudio.google.com/docs/models/gemini-nano-banana-2.1)
+- xAI：自 11 月 2 日起，`grok-imagine-image-quality` 與 `grok-imagine-image-pro` 兩個別名由供應商轉向 Imagine Image 2.0 的低品質。若要自行選擇品質，請指定 `grok-imagine-image-2.0`。[遷移指南](https://docs.x.ai/developers/migration/imagine-image-quality-nov-2)
 
 模型存取權依供應商帳戶而定。無法使用時，不會自動改呼叫其他付費模型。
 
-0.2.1 維持以上預設值及 Node.js 20 支援，修正 GPT Image 編輯時的 `moderation` 傳遞與 xAI 舊日期版模型的限制檢查，更新 MCP SDK 至 1.32.0 並修補兩項間接依賴漏洞。官方來源、暫緩項目及驗證範圍見[十月查核紀錄](https://github.com/JiaDians/image-router-mcp/blob/main/docs/provider-audits/2026-10-05.md)。
+升級不需修改原有設定。官方來源、限制及依賴選擇見[十一月查核紀錄](https://github.com/JiaDians/image-router-mcp/blob/main/docs/provider-audits/2026-11-05.md)。
 
 若固定使用舊 OpenAI 模型，請留意停用日期：`gpt-image-1` 為 2026 年 10 月 23 日，`gpt-image-1-mini`、`gpt-image-1.5`、`chatgpt-image-latest` 為 2026 年 12 月 1 日。本工具不會暗中替換指定模型。[官方棄用公告](https://developers.openai.com/api/docs/deprecations)
 
@@ -133,7 +133,7 @@ OPENAI_API_KEY = "your_openai_key"
 - 未傳入 `output_path` 時，圖片會儲存在 `DEFAULT_OUTPUT_DIR`，若未設定該變數，則使用 MCP server 工作目錄下的 `./generated-images`。
 - 建議輸入與輸出都使用絕對路徑，確保不同客戶端有一致結果。
 - 若要跨供應商使用本機圖片，建議採用 PNG、JPG/JPEG 或 WebP。Google 與 xAI 的載入器接受這些副檔名。
-- xAI Imagine Image 2.0 最多接受 5 張 `input_images`，舊模型維持 3 張限制。
+- xAI Imagine Image 2.0 與已轉向的 quality／pro 別名最多接受 5 張 `input_images`，舊版 1.0 仍限 3 張。
 
 ### 回傳模式
 
@@ -167,7 +167,10 @@ OPENAI_API_KEY = "your_openai_key"
 | `size` | `auto`、`1024x1024`、`1536x1024` 或其他支援的 `WIDTHxHEIGHT` | 供應商預設值 |
 | `quality` | `auto`、`low`、`medium`、`high`、`xhigh`、`max`、`standard`、`hd`，依模型支援 | 供應商預設值 |
 | `background` | `transparent`、`opaque`、`auto` | 供應商預設值 |
-| `output_format` | `png`、`jpeg`、`webp` | `png` |
+| `output_format` | `png`、`jpeg`、`webp`，或 2.6 僅供生成的 `svg`、`gif`。SVG 限 `n: 1`。 | `png` |
+| `complexity` | 2.6 支援 `low`、`medium`、`high`，與 `quality` 分開控制 | 供應商預設值 |
+| `frame_count`／`frame_duration_ms` | 僅限 GIF：2–16 幀，每幀 20–2000 毫秒 | 供應商預設值 |
+| `markup` | 2.5／2.6 編輯用的透明 PNG 標註圖路徑，尺寸須符合第一張輸入圖校正方向後的尺寸 | 無 |
 | `output_compression` | 整數 `0`–`100`，僅供 GPT Image 的 JPEG／WebP 輸出使用 | 供應商預設值 |
 | `moderation` | `low`、`auto`，適用 GPT Image 生成與編輯，不傳給 DALL-E | 供應商預設值 |
 | `style` | `vivid`、`natural`，供 DALL-E 3 使用 | 供應商預設值 |
@@ -179,7 +182,7 @@ OPENAI_API_KEY = "your_openai_key"
 | `aspect_ratio` | 例如 `1:1`、`16:9`、`9:16`、`4:3` 或 `3:2` | 供應商預設值 |
 | `image_size` | `512`、`0.5K`、`1K`、`2K`、`4K`，實際可用值依模型而定 | 供應商預設值 |
 | `output_format` | `png`、`jpeg` | 供應商預設值 |
-| `thinking_level` | `minimal`、`high`，供 Gemini 3.1 Flash Image／Flash Lite Image 使用 | 供應商預設值 |
+| `thinking_level` | `minimal`、`high`，Nano Banana 2.1 另支援 `medium` | 供應商預設值 |
 | `previous_interaction_id` | 前次 Google 結果的 `metadata.interactionId` | 無 |
 
 `0.5K` 是相容舊版的別名，送出前會正規化為 `512`。

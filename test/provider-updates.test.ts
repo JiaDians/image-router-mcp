@@ -6,6 +6,7 @@ import { GoogleGenAI } from "@google/genai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { generateOpenAIImage } from "../src/providers/openai.js";
+import { extensionFromMime } from "../src/files.js";
 import { generateGoogleImage } from "../src/providers/google.js";
 import { generateXAIImage } from "../src/providers/xai.js";
 import { openAIParamsSchema, googleParamsSchema, xaiParamsSchema } from "../src/schemas.js";
@@ -30,6 +31,45 @@ async function inputImage(): Promise<string> {
 }
 
 describe("provider update wire contracts", () => {
+  it.each(["svg", "gif"] as const)("serializes 2.6 %s generation with matching MIME and extension", async (format) => {
+    const fields = format === "gif" ? { frame_count: 16, frame_duration_ms: 120 } : { n: 1 };
+    const client = new OpenAI({ apiKey: "test-key", maxRetries: 0, fetch: async (url, init) => {
+      const request = new Request(url, init);
+      expect(request.url).toMatch(/images\/generations$/);
+      expect(await request.json()).toMatchObject({ ...fields, model: "gpt-image-2.6-flare", output_format: format, complexity: "low" });
+      return Response.json({ data: [{ b64_json: imageData }] });
+    } });
+    const result = await generateOpenAIImage(openAIParamsSchema.parse({
+      prompt: "cat", model: "gpt-image-2.6-flare", output_format: format, complexity: "low", ...fields,
+    }), client);
+    expect(result.images[0]!.mimeType).toBe(format === "svg" ? "image/svg+xml" : "image/gif");
+    expect(extensionFromMime(result.images[0]!.mimeType)).toBe("." + format);
+  });
+
+  it("sends markup alongside the first image and edit complexity through multipart", async () => {
+    const file = await inputImage();
+    const client = new OpenAI({ apiKey: "test-key", maxRetries: 0, fetch: async (url, init) => {
+      const request = new Request(url, init);
+      expect(request.url).toMatch(/images\/edits$/);
+      const body = await request.formData();
+      expect(body.get("image")).toBeInstanceOf(File);
+      expect(body.get("markup")).toBeInstanceOf(File);
+      expect(body.get("complexity")).toBe("high");
+      return Response.json({ data: [{ b64_json: imageData }] });
+    } });
+    await generateOpenAIImage(openAIParamsSchema.parse({ prompt: "edit", model: "gpt-image-2.6-sunburst", input_images: [file], markup: file, complexity: "high" }), client);
+  });
+
+  it.each([
+    { output_format: "svg", n: 2 }, { output_format: "gif", input_images: ["missing.png"] },
+    { output_format: "svg", output_compression: 5 }, { frame_count: 2 }, { markup: "overlay.png" },
+    { model: "gpt-image-2.5-flare", complexity: "high" },
+  ])("rejects incompatible 2.6 fields without a request: %o", async (options) => {
+    const client = { images: { generate: vi.fn(), edit: vi.fn() } };
+    await expect(generateOpenAIImage(openAIParamsSchema.parse({ prompt: "cat", model: "gpt-image-2.6-flare", ...options }), client)).rejects.toThrow();
+    expect(client.images.generate).not.toHaveBeenCalled();
+    expect(client.images.edit).not.toHaveBeenCalled();
+  });
   it.each(["gpt-image-2.5-sunburst", "gpt-image-2.5-flare"])("serializes %s generation through the real OpenAI SDK", async (model) => {
     const requests: Request[] = [];
     const client = new OpenAI({
@@ -97,7 +137,7 @@ describe("provider update wire contracts", () => {
     expect(generate).not.toHaveBeenCalled();
   });
 
-  it("sends Google continuation, thinking and JPEG options through the real SDK", async () => {
+  it.each([["gemini-3.1-flash-image", "high"], ["gemini-nano-banana-2.1", "medium"]])("sends %s continuation, thinking and JPEG through the real SDK", async (model, thinking) => {
     const requests: Request[] = [];
     vi.stubGlobal("fetch", async (url: string | URL | Request, init?: RequestInit) => {
       requests.push(new Request(url, init));
@@ -105,12 +145,12 @@ describe("provider update wire contracts", () => {
     });
     const client = new GoogleGenAI({ apiKey: "test-key" });
     const result = await generateGoogleImage(googleParamsSchema.parse({
-      prompt: "make the cat blue", model: "gemini-3.1-flash-image", previous_interaction_id: "previous-interaction",
-      output_format: "jpeg", thinking_level: "high", image_size: "2K",
+      prompt: "make the cat blue", model, previous_interaction_id: "previous-interaction",
+      output_format: "jpeg", thinking_level: thinking, image_size: "2K",
     }), client);
     expect(requests[0]?.url).toContain("/interactions");
     expect(await requests[0]!.json()).toMatchObject({
-      previous_interaction_id: "previous-interaction", generation_config: { thinking_level: "high" },
+      model, previous_interaction_id: "previous-interaction", generation_config: { thinking_level: thinking },
       response_format: { mime_type: "image/jpeg", delivery: "inline", image_size: "2K" },
     });
     expect(result.metadata?.interactionId).toBe("next-interaction");
@@ -125,6 +165,18 @@ describe("provider update wire contracts", () => {
     expect(create).not.toHaveBeenCalled();
     const result = await generateGoogleImage(googleParamsSchema.parse({ prompt: "cat", image_size: "1K" }), client);
     expect(result.model).toBe("gemini-3.1-flash-lite-image");
+  });
+
+  it("checks Nano Banana limits against the effective model before reading inputs", async () => {
+    const client = { interactions: { create: vi.fn() } };
+    await expect(generateGoogleImage(googleParamsSchema.parse({
+      prompt: "cat", model: "gemini-nano-banana-2.1", input_images: Array(15).fill("missing.png"),
+    }), client)).rejects.toThrow(/14 reference/);
+    vi.stubEnv("DEFAULT_GOOGLE_IMAGE_MODEL", "gemini-3.1-flash-image");
+    await expect(generateGoogleImage(googleParamsSchema.parse({
+      prompt: "cat", model: "gemini-nano-banana-2.1", thinking_level: "medium",
+    }), client)).rejects.toThrow(/minimal\/high/);
+    expect(client.interactions.create).not.toHaveBeenCalled();
   });
 
   it.each(["low", "medium", "auto"] as const)("sends xAI %s quality and five references, retaining the served model", async (quality) => {
@@ -155,7 +207,7 @@ describe("provider update wire contracts", () => {
   });
 
   it("checks legacy xAI limits after applying an environment pin", async () => {
-    vi.stubEnv("DEFAULT_XAI_IMAGE_MODEL", "grok-imagine-image-quality");
+    vi.stubEnv("DEFAULT_XAI_IMAGE_MODEL", "grok-imagine-image");
     const fetchImpl = vi.fn();
     await expect(generateXAIImage(xaiParamsSchema.parse({ prompt: "cat", input_images: Array(4).fill("missing.png") }), fetchImpl)).rejects.toThrow(/up to 3/);
     await expect(generateXAIImage(xaiParamsSchema.parse({ prompt: "cat", quality: "low" }), fetchImpl)).rejects.toThrow(/quality parameter/);
@@ -178,6 +230,8 @@ describe("provider update wire contracts", () => {
 
   it.each([
     ["grok-imagine-image-2026-03-02", 3, undefined],
+    ["grok-imagine-image-quality", 5, undefined],
+    ["grok-imagine-image-pro", 5, undefined],
     ["grok-imagine-image-2.0-20260828", 5, "low"],
     ["grok-imagine-image-3.0", 5, "medium"],
   ] as const)("keeps compatible requests for xAI model %s", async (model, count, quality) => {

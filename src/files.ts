@@ -14,6 +14,8 @@ const MIME_BY_EXT: Record<string, string> = {
 };
 
 const EXT_BY_MIME: Record<string, string> = {
+  "image/svg+xml": ".svg",
+  "image/gif": ".gif",
   "image/png": ".png",
   "image/jpeg": ".jpg",
   "image/webp": ".webp",

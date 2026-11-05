@@ -57,7 +57,7 @@ export function createServer(): McpServer {
     {
       title: "OpenAI image generation and editing",
       description:
-        "Generate or edit images with OpenAI GPT Image 2.5 Sunburst and Flare, including xhigh/max quality, JPEG/WebP compression and optional moderation on both endpoints. Compatible model IDs remain flexible.",
+        "Generate or edit GPT Images. Select gpt-image-2.6-sunburst or gpt-image-2.6-flare for complexity control and SVG/GIF generation. Use a local PNG markup overlay for GPT Image 2.5/2.6 edits. The default remains 2.5 Sunburst.",
       inputSchema: openAIInputShape,
     },
     async (rawParams) => {
@@ -76,7 +76,7 @@ export function createServer(): McpServer {
     {
       title: "Google Gemini/Nano Banana image generation and editing",
       description:
-        "Generate or edit images with Google Gemini image models, including Nano Banana 2, Nano Banana 2 Lite, and Nano Banana Pro. Continue edits with previous_interaction_id and choose PNG/JPEG output.",
+        "Generate or edit Gemini images. Select gemini-nano-banana-2.1 for up to 14 references and optional medium thinking. Continue edits with previous_interaction_id and choose PNG/JPEG output.",
       inputSchema: googleInputShape,
     },
     async (rawParams) => {

@@ -57,7 +57,7 @@ export function createServer(): McpServer {
     {
       title: "OpenAI image generation and editing",
       description:
-        "Generate or edit GPT Images. Select gpt-image-2.6-sunburst or gpt-image-2.6-flare for complexity control and SVG/GIF generation. Use a local PNG markup overlay for GPT Image 2.5/2.6 edits. The default remains 2.5 Sunburst.",
+        "Generate or edit GPT Images. Select gpt-image-2.6-sunburst or gpt-image-2.6-flare for complexity control and SVG/GIF generation or raster edits. Use a local PNG markup overlay for GPT Image 2.5/2.6 edits. The default remains 2.5 Sunburst.",
       inputSchema: openAIInputShape,
     },
     async (rawParams) => {

@@ -28,6 +28,12 @@ describe("tool schemas", () => {
     expect(googleParamsSchema.parse({ prompt: "cat", image_size: "0.5K" }).image_size).toBe("0.5K");
   });
 
+  it("accepts OpenAI safety_identifier up to 128 chars and rejects invalid values", () => {
+    expect(openAIParamsSchema.parse({ prompt: "cat", safety_identifier: "hash-123" }).safety_identifier).toBe("hash-123");
+    expect(() => openAIParamsSchema.parse({ prompt: "cat", safety_identifier: "" })).toThrow();
+    expect(() => openAIParamsSchema.parse({ prompt: "cat", safety_identifier: "a".repeat(129) })).toThrow();
+  });
+
   it("accepts the new OpenAI qualities and bounds output compression", () => {
     for (const quality of ["xhigh", "max"]) {
       expect(openAIParamsSchema.parse({ prompt: "cat", quality }).quality).toBe(quality);

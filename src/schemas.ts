@@ -23,7 +23,7 @@ const commonImageShape = {
     .default(DEFAULT_INLINE_MAX_BYTES)
     .describe("Maximum bytes allowed for each inline image response."),
   n: z.number().int().min(1).max(10).optional().describe("Number of images to generate when the provider supports it."),
-  user: nonEmptyString.optional().describe("Optional end-user identifier for provider abuse monitoring."),
+  user: nonEmptyString.optional().describe("Optional end-user identifier for provider abuse monitoring. For OpenAI, prefer safety_identifier."),
 } as const;
 
 export const openAIInputShape = {
@@ -32,13 +32,14 @@ export const openAIInputShape = {
   size: nonEmptyString.optional().describe("OpenAI size, such as auto, 1024x1024, 1536x1024, or any supported WIDTHxHEIGHT."),
   quality: z.enum(["auto", "low", "medium", "high", "xhigh", "max", "standard", "hd"]).optional().describe("OpenAI quality. xhigh and max require GPT Image 2.5 or a compatible newer model. Higher quality can increase cost and latency."),
   background: z.enum(["transparent", "opaque", "auto"]).optional().describe("OpenAI background option."),
-  output_format: z.enum(["png", "jpeg", "webp", "svg", "gif"]).default("png").describe("SVG and animated GIF are generation-only on GPT Image 2.6. SVG requires n=1."),
+  output_format: z.enum(["png", "jpeg", "webp", "svg", "gif"]).default("png").describe("PNG, JPEG, or WebP, plus SVG and animated GIF on GPT Image 2.6 generation or raster edits. SVG requires n=1."),
   complexity: z.enum(["low", "medium", "high"]).optional().describe("GPT Image 2.6 planning complexity, independent of rendering quality."),
-  frame_count: z.number().int().min(2).max(16).optional().describe("GIF generation only. 2–16 frames (portable range across the guide and API reference)."),
-  frame_duration_ms: z.number().int().min(20).max(2000).optional().describe("GIF generation only. Frame delay in milliseconds, rounded by the provider to 10 ms."),
+  frame_count: z.number().int().min(2).max(16).optional().describe("GIF generation or edit only. 2–16 frames (portable range across the guide and API reference)."),
+  frame_duration_ms: z.number().int().min(20).max(2000).optional().describe("GIF generation or edit only. Frame delay in milliseconds, rounded by the provider to 10 ms."),
   markup: nonEmptyString.optional().describe("Local transparent PNG annotation overlay for a GPT Image 2.5/2.6 edit. Match the first input image's oriented dimensions."),
   output_compression: z.number().int().min(0).max(100).optional().describe("Output compression from 0 to 100 for JPEG or WebP GPT Image output."),
   moderation: z.enum(["low", "auto"]).optional().describe("Moderation for GPT Image generation and editing. Omit to use the provider default. Not sent to DALL-E models."),
+  safety_identifier: nonEmptyString.max(128).optional().describe("Optional privacy-preserving end-user identifier (up to 128 chars) for OpenAI safety monitoring. Preferred over deprecated user."),
   style: z.enum(["vivid", "natural"]).optional().describe("DALL-E 3 style option."),
 } as const;
 
@@ -52,7 +53,7 @@ export const googleInputShape = {
   image_size: z
     .enum(["512", "0.5K", "1K", "2K", "4K"])
     .optional()
-    .describe('Google image size where supported. Use "512" for 512px; legacy "0.5K" is accepted and normalized to "512".'),
+    .describe('Google image size where supported. Nano Banana 2.1 supports 1K, 2K, and 4K; 512 (legacy 0.5K) is only supported on Gemini 3.1 Flash Image, and Lite supports 1K.'),
 } as const;
 
 export const xaiInputShape = {

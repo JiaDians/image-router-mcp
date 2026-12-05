@@ -32,6 +32,9 @@ export async function generateGoogleImage(params: GoogleParams, client: GoogleIm
   if (/^gemini-nano-banana-2\.1(?:-|$)/.test(model) && (params.input_images?.length ?? 0) > 14) {
     throw new UserInputError("Nano Banana 2.1 supports up to 14 reference images.");
   }
+  if (/^gemini-nano-banana-2\.1(?:-|$)/.test(model) && (params.image_size === "512" || params.image_size === "0.5K")) {
+    throw new UserInputError("Nano Banana 2.1 supports image_size 1K, 2K, or 4K. Use gemini-3.1-flash-image for 512px (0.5K).");
+  }
   if (/^gemini-3\.1-flash-lite-image(?:-|$)/.test(model) && params.image_size && params.image_size !== "1K") {
     throw new UserInputError("Gemini 3.1 Flash Lite Image supports only image_size 1K.");
   }

@@ -1,5 +1,13 @@
 # 更新紀錄
 
+## 0.4.0（2026-12-05）
+
+- OpenAI：支援 GPT Image 2.6 於點陣圖片編輯（PNG、JPG/JPEG、WebP 輸入）輸出 `svg` 與動態 `gif`，並於編輯請求同步轉送 `frame_count` 與 `frame_duration_ms`。新增 `safety_identifier`（最多 128 字元）作為取代已棄用 `user` 的隱私保護識別參數，並保留既有 `user` 相容性。
+- Google：新增 `gemini-nano-banana-2.1` 對 `512`／`0.5K` `image_size` 的送出前驗證，提醒改用 `1K`、`2K`、`4K` 或選用 `gemini-3.1-flash-image`。
+- 安全與相容性：修補依賴漏洞（`cross-spawn` 至 `7.1.2`、`ws` 至 `8.23.1`），保留 Node.js 20 支援、既有三個 MCP 工具與模型預設值，並更新雙語 README 與十二月模型查核紀錄（涵蓋 `gpt-image-1-mini`／`1.5`／`chatgpt-image-latest` 已停用及 `gpt-image-2` 將於 2027 年 2 月 10 日停用公告）。
+
+驗證：型別檢查、57 項測試與建置通過，依賴稽核為 0 項漏洞，npm 打包清單共 20 個檔案。模型商請求採模擬回應，未執行付費生成。
+
 ## 0.3.0（2026-11-05）
 
 - OpenAI：可選 GPT Image 2.6 Sunburst／Flare，控制構圖複雜度、生成 SVG 或動態 GIF。2.5／2.6 編輯可傳入透明 PNG 標註圖。

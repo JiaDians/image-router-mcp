@@ -33,6 +33,7 @@ describe("MCP client interoperability", () => {
       expect(openAIFields?.output_format).toMatchObject({ enum: expect.arrayContaining(["svg", "gif"]) });
       expect(openAIFields?.frame_count).toMatchObject({ minimum: 2, maximum: 16 });
       expect(openAIFields).toHaveProperty("markup");
+      expect(openAIFields?.safety_identifier).toMatchObject({ maxLength: 128 });
       expect(tools.find((tool) => tool.name === "google_generate_image")?.inputSchema.properties?.thinking_level).toMatchObject({ enum: expect.arrayContaining(["medium"]) });
       expect(tools.find((tool) => tool.name === "xai_generate_image")?.inputSchema.properties?.input_images).toMatchObject({ maxItems: 5 });
 

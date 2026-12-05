@@ -60,8 +60,56 @@ describe("provider update wire contracts", () => {
     await generateOpenAIImage(openAIParamsSchema.parse({ prompt: "edit", model: "gpt-image-2.6-sunburst", input_images: [file], markup: file, complexity: "high" }), client);
   });
 
+  it.each(["svg", "gif"] as const)("serializes 2.6 %s edits through multipart with matching MIME and extension", async (format) => {
+    const file = await inputImage();
+    const fields = format === "gif" ? { frame_count: 12, frame_duration_ms: 150 } : { n: 1 };
+    const client = new OpenAI({ apiKey: "test-key", maxRetries: 0, fetch: async (url, init) => {
+      const request = new Request(url, init);
+      expect(request.url).toMatch(/images\/edits$/);
+      const body = await request.formData();
+      expect(body.get("image")).toBeInstanceOf(File);
+      expect(body.get("model")).toBe("gpt-image-2.6-flare");
+      expect(body.get("output_format")).toBe(format);
+      expect(body.get("complexity")).toBe("medium");
+      if (format === "gif") {
+        expect(body.get("frame_count")).toBe("12");
+        expect(body.get("frame_duration_ms")).toBe("150");
+      }
+      return Response.json({ data: [{ b64_json: imageData }] });
+    } });
+    const result = await generateOpenAIImage(openAIParamsSchema.parse({
+      prompt: "animate", model: "gpt-image-2.6-flare", input_images: [file], output_format: format, complexity: "medium", ...fields,
+    }), client);
+    expect(result.images[0]!.mimeType).toBe(format === "svg" ? "image/svg+xml" : "image/gif");
+    expect(extensionFromMime(result.images[0]!.mimeType)).toBe("." + format);
+  });
+
+  it("serializes safety_identifier on OpenAI generation and edits without forwarding to DALL-E", async () => {
+    const file = await inputImage();
+    const requests: Request[] = [];
+    const client = new OpenAI({ apiKey: "test-key", maxRetries: 0, fetch: async (url, init) => {
+      requests.push(new Request(url, init));
+      return Response.json({ data: [{ b64_json: imageData }] });
+    } });
+    await generateOpenAIImage(openAIParamsSchema.parse({
+      prompt: "cat", model: "gpt-image-2.6-sunburst", safety_identifier: "user-hash-123",
+    }), client);
+    expect(await requests[0]!.json()).toMatchObject({ safety_identifier: "user-hash-123" });
+
+    await generateOpenAIImage(openAIParamsSchema.parse({
+      prompt: "cat", model: "gpt-image-2.6-sunburst", input_images: [file], safety_identifier: "user-hash-123",
+    }), client);
+    expect((await requests[1]!.formData()).get("safety_identifier")).toBe("user-hash-123");
+
+    await generateOpenAIImage(openAIParamsSchema.parse({
+      prompt: "cat", model: "dall-e-2", safety_identifier: "user-hash-123",
+    }), client);
+    expect(await requests[2]!.json()).not.toHaveProperty("safety_identifier");
+  });
+
   it.each([
-    { output_format: "svg", n: 2 }, { output_format: "gif", input_images: ["missing.png"] },
+    { output_format: "svg", n: 2 }, { output_format: "gif", input_images: ["input.svg"] },
+    { output_format: "svg", input_images: ["input.gif"] },
     { output_format: "svg", output_compression: 5 }, { frame_count: 2 }, { markup: "overlay.png" },
     { model: "gpt-image-2.5-flare", complexity: "high" },
   ])("rejects incompatible 2.6 fields without a request: %o", async (options) => {
@@ -165,6 +213,17 @@ describe("provider update wire contracts", () => {
     expect(create).not.toHaveBeenCalled();
     const result = await generateGoogleImage(googleParamsSchema.parse({ prompt: "cat", image_size: "1K" }), client);
     expect(result.model).toBe("gemini-3.1-flash-lite-image");
+  });
+
+  it("rejects 512 and 0.5K image_size on Nano Banana 2.1 before sending a request", async () => {
+    const create = vi.fn();
+    const client = { interactions: { create } };
+    for (const imageSize of ["512", "0.5K"] as const) {
+      await expect(generateGoogleImage(googleParamsSchema.parse({
+        prompt: "cat", model: "gemini-nano-banana-2.1", image_size: imageSize,
+      }), client)).rejects.toThrow(/1K, 2K, or 4K/);
+    }
+    expect(create).not.toHaveBeenCalled();
   });
 
   it("checks Nano Banana limits against the effective model before reading inputs", async () => {

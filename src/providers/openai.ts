@@ -2,7 +2,7 @@ import { createReadStream } from "node:fs";
 
 import OpenAI from "openai";
 
-import { bytesFromBase64, base64FromUrl } from "../files.js";
+import { bytesFromBase64, base64FromUrl, mimeFromPath } from "../files.js";
 import { requireEnv, UserInputError } from "../errors.js";
 import type { OpenAIParams } from "../schemas.js";
 import type { GeneratedImage, ProviderResult } from "../types.js";
@@ -51,12 +51,16 @@ export async function generateOpenAIImage(params: OpenAIParams, client: OpenAIIm
   const outputFormat = params.output_format ?? "png";
   const inputImages = params.input_images ?? [];
   const dallEModel = isDallEModel(model);
-  const generationOnly = outputFormat === "svg" || outputFormat === "gif";
+  const svgOrGif = outputFormat === "svg" || outputFormat === "gif";
   const pre25 = dallEModel || /^gpt-image-(?:1(?:[.-]|$)|2(?:-|$))/.test(model);
-  if ((generationOnly || params.complexity) && (pre25 || /^gpt-image-2\.5(?:-|$)/.test(model))) {
+  if ((svgOrGif || params.complexity) && (pre25 || /^gpt-image-2\.5(?:-|$)/.test(model))) {
     throw new UserInputError("SVG, GIF and complexity require GPT Image 2.6 or a compatible newer model.");
   }
-  if (generationOnly && inputImages.length) throw new UserInputError("SVG and GIF output are for generation, not edits.");
+  if (svgOrGif && inputImages.length > 0) {
+    for (const imagePath of inputImages) {
+      mimeFromPath(imagePath);
+    }
+  }
   if (outputFormat === "svg" && (params.n ?? 1) !== 1) throw new UserInputError("SVG output requires n=1.");
   if (outputFormat !== "gif" && (params.frame_count !== undefined || params.frame_duration_ms !== undefined)) {
     throw new UserInputError("Animation frame options require GIF output.");
@@ -74,6 +78,10 @@ export async function generateOpenAIImage(params: OpenAIParams, client: OpenAIIm
   // SDK 6 keeps Node.js 20 support. It forwards the API's new quality values unchanged,
   // but its type declarations predate GPT Image 2.5. Wire-format tests cover both endpoints.
   const quality = params.quality as OpenAI.ImageGenerateParamsNonStreaming["quality"];
+  const gifOptions =
+    outputFormat === "gif"
+      ? { frame_count: params.frame_count, frame_duration_ms: params.frame_duration_ms }
+      : {};
   const common = {
     model,
     prompt: params.prompt,
@@ -84,11 +92,12 @@ export async function generateOpenAIImage(params: OpenAIParams, client: OpenAIIm
       ? { response_format: "b64_json" as const }
       : {
           background: params.background,
-          // SDK 6 serializes these newer formats but types only the raster subset.
+          // SDK 6 serializes these newer formats and fields (including safety_identifier) at runtime.
           output_format: outputFormat as OpenAI.ImageGenerateParamsNonStreaming["output_format"],
           complexity: params.complexity,
           output_compression: params.output_compression,
           moderation: params.moderation,
+          ...(params.safety_identifier !== undefined && { safety_identifier: params.safety_identifier }),
         }),
   };
 
@@ -99,6 +108,7 @@ export async function generateOpenAIImage(params: OpenAIParams, client: OpenAIIm
         }
         return client.images.edit({
           ...common,
+          ...gifOptions,
           ...(params.markup && { markup: createReadStream(params.markup) }),
           quality: quality as OpenAI.ImageEditParamsNonStreaming["quality"],
           image:
@@ -110,7 +120,7 @@ export async function generateOpenAIImage(params: OpenAIParams, client: OpenAIIm
     : await client.images.generate({
         ...common,
         quality,
-        ...(outputFormat === "gif" && { frame_count: params.frame_count, frame_duration_ms: params.frame_duration_ms }),
+        ...gifOptions,
         ...(dallEModel ? { style: params.style } : {}),
       });
 

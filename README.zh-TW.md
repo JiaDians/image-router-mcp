@@ -27,17 +27,17 @@
 
 以上模型是範例與預設值，不是允許清單。可透過 `model` 參數傳入其他相容的模型 ID。
 
-### 模型更新說明（2026-11-05 查核）
+### 模型更新說明（2026-12-05 查核）
 
-- OpenAI：指定 `gpt-image-2.6-sunburst` 或 `gpt-image-2.6-flare` 即可控制構圖複雜度、生成 SVG 或動態 GIF。例如在提示詞之外傳入 `model: "gpt-image-2.6-flare", output_format: "svg", n: 1`。預設仍為 2.5 Sunburst。[影像指南](https://developers.openai.com/api/docs/guides/image-generation)
-- Google：新專案建議選用 `gemini-nano-banana-2.1`，可接續編輯、使用最多 14 張參考圖及中等思考等級。為相容舊設定，本工具仍預設使用 `gemini-3.1-flash-image`。Google 已將其列為棄用，但尚未公告停用日。[模型文件](https://aistudio.google.com/docs/models/gemini-nano-banana-2.1)
-- xAI：自 11 月 2 日起，`grok-imagine-image-quality` 與 `grok-imagine-image-pro` 兩個別名由供應商轉向 Imagine Image 2.0 的低品質。若要自行選擇品質，請指定 `grok-imagine-image-2.0`。[遷移指南](https://docs.x.ai/developers/migration/imagine-image-quality-nov-2)
+- OpenAI：指定 `gpt-image-2.6-sunburst` 或 `gpt-image-2.6-flare` 即可控制構圖複雜度，並在生成與點陣圖片編輯（PNG、JPG/JPEG、WebP 輸入）輸出 SVG 或動態 GIF。例如在提示詞之外傳入 `model: "gpt-image-2.6-flare", output_format: "svg", n: 1`。建議改用 `safety_identifier` 取代棄用的 `user`。預設仍為 2.5 Sunburst。[影像指南](https://developers.openai.com/api/docs/guides/image-generation)
+- Google：新專案建議選用 `gemini-nano-banana-2.1`，可接續編輯、使用最多 14 張參考圖、`1K`/`2K`/`4K` 尺寸及中等思考等級。為相容舊設定（包含 `512`/`0.5K` 尺寸），本工具仍預設使用 `gemini-3.1-flash-image`。Google 已將其列為棄用，但尚未公告停用日；`gemini-2.5-flash-image` 停用日為 2027 年 3 月 15 日。[模型文件](https://aistudio.google.com/docs/models/gemini-nano-banana-2.1)
+- xAI：自 11 月 2 日起，`grok-imagine-image-quality` 與 `grok-imagine-image-pro` 兩個別名由供應商轉向 Imagine Image 2.0 的低品質。若要自行選擇品質，請指定 `grok-imagine-image-2.0`。[遷移指南](https://docs.grok.com/developers/migration/imagine-image-quality-nov-2)
 
 模型存取權依供應商帳戶而定。無法使用時，不會自動改呼叫其他付費模型。
 
-升級不需修改原有設定。官方來源、限制及依賴選擇見[十一月查核紀錄](https://github.com/JiaDians/image-router-mcp/blob/main/docs/provider-audits/2026-11-05.md)。
+升級不需修改原有設定。官方來源、限制及依賴選擇見[十二月查核紀錄](https://github.com/JiaDians/image-router-mcp/blob/main/docs/provider-audits/2026-12-05.md)。
 
-若固定使用舊 OpenAI 模型，請留意停用日期：`gpt-image-1` 為 2026 年 10 月 23 日，`gpt-image-1-mini`、`gpt-image-1.5`、`chatgpt-image-latest` 為 2026 年 12 月 1 日。本工具不會暗中替換指定模型。[官方棄用公告](https://developers.openai.com/api/docs/deprecations)
+若固定使用舊 OpenAI 模型，請留意：`gpt-image-1`（2026 年 10 月 23 日）以及 `gpt-image-1-mini`、`gpt-image-1.5`、`chatgpt-image-latest`（2026 年 12 月 1 日）均已停用，`gpt-image-2` 與 `gpt-image-2-2026-04-21` 預計於 2027 年 2 月 10 日停用，建議改用 `gpt-image-2.6-sunburst` 或 `gpt-image-2.6-flare`。本工具不會暗中替換指定模型。[官方棄用公告](https://developers.openai.com/api/docs/deprecations)
 
 ## 前置需求
 
@@ -158,7 +158,7 @@ OPENAI_API_KEY = "your_openai_key"
 | `return_mode` | 否 | `file` | `file`、`inline` 或 `both`。 |
 | `inline_max_bytes` | 否 | `4194304`（4 MiB） | 每張 inline 圖片允許的最大大小。 |
 | `n` | 否 | 供應商預設值 | 供應商支援時的結果數量，範圍為 1 到 10，Google 目前回傳一張。 |
-| `user` | 否 | — | 選用的終端使用者識別碼，供供應商進行濫用監控。 |
+| `user` | 否 | — | 選用的終端使用者識別碼，供供應商進行濫用監控（OpenAI 建議改用 `safety_identifier`）。 |
 
 ### OpenAI 參數
 
@@ -167,12 +167,13 @@ OPENAI_API_KEY = "your_openai_key"
 | `size` | `auto`、`1024x1024`、`1536x1024` 或其他支援的 `WIDTHxHEIGHT` | 供應商預設值 |
 | `quality` | `auto`、`low`、`medium`、`high`、`xhigh`、`max`、`standard`、`hd`，依模型支援 | 供應商預設值 |
 | `background` | `transparent`、`opaque`、`auto` | 供應商預設值 |
-| `output_format` | `png`、`jpeg`、`webp`，或 2.6 僅供生成的 `svg`、`gif`。SVG 限 `n: 1`。 | `png` |
+| `output_format` | `png`、`jpeg`、`webp`，或 2.6 生成與點陣編輯支援的 `svg`、`gif`。SVG 限 `n: 1`。 | `png` |
 | `complexity` | 2.6 支援 `low`、`medium`、`high`，與 `quality` 分開控制 | 供應商預設值 |
-| `frame_count`／`frame_duration_ms` | 僅限 GIF：2–16 幀，每幀 20–2000 毫秒 | 供應商預設值 |
+| `frame_count`／`frame_duration_ms` | 僅限 GIF 生成或編輯：2–16 幀，每幀 20–2000 毫秒 | 供應商預設值 |
 | `markup` | 2.5／2.6 編輯用的透明 PNG 標註圖路徑，尺寸須符合第一張輸入圖校正方向後的尺寸 | 無 |
 | `output_compression` | 整數 `0`–`100`，僅供 GPT Image 的 JPEG／WebP 輸出使用 | 供應商預設值 |
 | `moderation` | `low`、`auto`，適用 GPT Image 生成與編輯，不傳給 DALL-E | 供應商預設值 |
+| `safety_identifier` | 隱私保護的終端使用者識別碼（最多 128 字元），建議優先取代已棄用的 `user` | 無 |
 | `style` | `vivid`、`natural`，供 DALL-E 3 使用 | 供應商預設值 |
 
 ### Google 參數
@@ -180,7 +181,7 @@ OPENAI_API_KEY = "your_openai_key"
 | 參數 | 值或範例 | 預設值 |
 | --- | --- | --- |
 | `aspect_ratio` | 例如 `1:1`、`16:9`、`9:16`、`4:3` 或 `3:2` | 供應商預設值 |
-| `image_size` | `512`、`0.5K`、`1K`、`2K`、`4K`，實際可用值依模型而定 | 供應商預設值 |
+| `image_size` | `512`、`0.5K`、`1K`、`2K`、`4K`，`512`／`0.5K` 僅限 `gemini-3.1-flash-image`，Nano Banana 2.1 支援 `1K`/`2K`/`4K`，Lite 限 `1K` | 供應商預設值 |
 | `output_format` | `png`、`jpeg` | 供應商預設值 |
 | `thinking_level` | `minimal`、`high`，Nano Banana 2.1 另支援 `medium` | 供應商預設值 |
 | `previous_interaction_id` | 前次 Google 結果的 `metadata.interactionId` | 無 |

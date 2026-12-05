@@ -27,17 +27,17 @@ Run it directly from npm with `npx`. You only need an API key for the provider y
 
 Model IDs are examples and defaults, not an allowlist. Other compatible model IDs can be supplied through the `model` argument.
 
-### Model update notes (checked 2026-11-05)
+### Model update notes (checked 2026-12-05)
 
-- OpenAI: Select `gpt-image-2.6-sunburst` or `gpt-image-2.6-flare` for complexity control and SVG/GIF generation. For example, pass `model: "gpt-image-2.6-flare", output_format: "svg", n: 1` with your prompt. The default stays on 2.5 Sunburst. [Image guide](https://developers.openai.com/api/docs/guides/image-generation)
-- Google: For new projects, select `gemini-nano-banana-2.1` for conversational edits, up to 14 references and medium thinking. The compatibility default `gemini-3.1-flash-image` is deprecated with no shutdown date announced. [Model card](https://aistudio.google.com/docs/models/gemini-nano-banana-2.1)
-- xAI: Since November 2 the exact `grok-imagine-image-quality` and `grok-imagine-image-pro` slugs route to Imagine Image 2.0 at low quality. Use `grok-imagine-image-2.0` explicitly to select quality. [Migration guide](https://docs.x.ai/developers/migration/imagine-image-quality-nov-2)
+- OpenAI: Select `gpt-image-2.6-sunburst` or `gpt-image-2.6-flare` for complexity control and SVG/GIF output on both generation and raster edits (`input_images` with PNG, JPG/JPEG, or WebP). For example, pass `model: "gpt-image-2.6-flare", output_format: "svg", n: 1` with your prompt. Use `safety_identifier` instead of the deprecated `user` field. The default stays on 2.5 Sunburst. [Image guide](https://developers.openai.com/api/docs/guides/image-generation)
+- Google: For new projects, select `gemini-nano-banana-2.1` for conversational edits, up to 14 references, `1K`/`2K`/`4K` sizes, and medium thinking. The compatibility default `gemini-3.1-flash-image` (which also supports `512`/`0.5K`) is deprecated with no shutdown date announced. `gemini-2.5-flash-image` is scheduled to shut down on March 15, 2027. [Model card](https://aistudio.google.com/docs/models/gemini-nano-banana-2.1)
+- xAI: Since November 2 the exact `grok-imagine-image-quality` and `grok-imagine-image-pro` slugs route to Imagine Image 2.0 at low quality. Use `grok-imagine-image-2.0` explicitly to select quality. [Migration guide](https://docs.grok.com/developers/migration/imagine-image-quality-nov-2)
 
 Model access depends on your provider account. No automatic fallback to another paid model is performed.
 
-No configuration change is required. See the [November audit](https://github.com/JiaDians/image-router-mcp/blob/main/docs/provider-audits/2026-11-05.md) for API limits and dependency decisions.
+No configuration change is required. See the [December audit](https://github.com/JiaDians/image-router-mcp/blob/main/docs/provider-audits/2026-12-05.md) for API limits and dependency decisions.
 
-If you pin an older OpenAI model, review its retirement date: `gpt-image-1` on October 23, 2026, and `gpt-image-1-mini`, `gpt-image-1.5`, `chatgpt-image-latest` on December 1, 2026. Explicit pins are not silently migrated. [Official deprecations](https://developers.openai.com/api/docs/deprecations)
+If you pin an older OpenAI model, note that `gpt-image-1` (October 23, 2026) and `gpt-image-1-mini`, `gpt-image-1.5`, `chatgpt-image-latest` (December 1, 2026) have shut down, and `gpt-image-2` / `gpt-image-2-2026-04-21` are scheduled to shut down on February 10, 2027 (migrate to `gpt-image-2.6-sunburst` or `gpt-image-2.6-flare`). Explicit pins are not silently migrated. [Official deprecations](https://developers.openai.com/api/docs/deprecations)
 
 ## Prerequisites
 
@@ -158,7 +158,7 @@ Use `file` for large images. Use `inline` or `both` only when the MCP client can
 | `return_mode` | No | `file` | `file`, `inline`, or `both`. |
 | `inline_max_bytes` | No | `4194304` (4 MiB) | Maximum size of each inline image. |
 | `n` | No | Provider default | Number of results, from 1 to 10, when supported. Google currently returns one image. |
-| `user` | No | — | Optional end-user identifier for provider abuse monitoring. |
+| `user` | No | — | Optional end-user identifier for provider abuse monitoring (for OpenAI, prefer `safety_identifier`). |
 
 ### OpenAI parameters
 
@@ -167,12 +167,13 @@ Use `file` for large images. Use `inline` or `both` only when the MCP client can
 | `size` | `auto`, `1024x1024`, `1536x1024`, or another supported `WIDTHxHEIGHT` | Provider default |
 | `quality` | `auto`, `low`, `medium`, `high`, `xhigh`, `max`, `standard`, `hd` (model-dependent) | Provider default |
 | `background` | `transparent`, `opaque`, `auto` | Provider default |
-| `output_format` | `png`, `jpeg`, `webp`, or 2.6 generation-only `svg` / `gif`. SVG requires `n: 1`. | `png` |
+| `output_format` | `png`, `jpeg`, `webp`, or 2.6 generation/raster-edit `svg` / `gif`. SVG requires `n: 1`. | `png` |
 | `complexity` | `low`, `medium`, `high` on 2.6, independently of `quality` | Provider default |
-| `frame_count` / `frame_duration_ms` | GIF only: 2–16 frames, 20–2000 ms per frame | Provider default |
+| `frame_count` / `frame_duration_ms` | GIF generation or edits only: 2–16 frames, 20–2000 ms per frame | Provider default |
 | `markup` | Path to a transparent PNG overlay matching the first input image's dimensions after orientation, for GPT Image 2.5/2.6 edits | None |
 | `output_compression` | Integer `0`–`100`, GPT Image JPEG/WebP output only | Provider default |
 | `moderation` | `low`, `auto`, for GPT Image generation and editing (not sent to DALL-E) | Provider default |
+| `safety_identifier` | Privacy-preserving end-user identifier (up to 128 chars), preferred over deprecated `user` | None |
 | `style` | `vivid`, `natural`; used with DALL-E 3 | Provider default |
 
 ### Google parameters
@@ -180,7 +181,7 @@ Use `file` for large images. Use `inline` or `both` only when the MCP client can
 | Parameter | Values or examples | Default |
 | --- | --- | --- |
 | `aspect_ratio` | For example `1:1`, `16:9`, `9:16`, `4:3`, or `3:2` | Provider default |
-| `image_size` | `512`, `0.5K`, `1K`, `2K`, `4K`; availability depends on the model | Provider default |
+| `image_size` | `512`, `0.5K`, `1K`, `2K`, `4K`; `512`/`0.5K` is for `gemini-3.1-flash-image` only, Nano Banana 2.1 supports `1K`/`2K`/`4K`, Lite supports `1K` | Provider default |
 | `output_format` | `png`, `jpeg` | Provider default |
 | `thinking_level` | `minimal`, `high`, plus `medium` on Nano Banana 2.1 | Provider default |
 | `previous_interaction_id` | `metadata.interactionId` from a previous Google result | None |
